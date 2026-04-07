@@ -1,0 +1,154 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Space+Grotesk:wght@500;700&display=swap');
+
+:root {
+  color-scheme: light dark;
+  font-family: 'Manrope', sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #24415b;
+  --bg-page:
+    radial-gradient(circle at top left, rgba(0, 159, 227, 0.14), transparent 34%),
+    radial-gradient(circle at right 20%, rgba(255, 171, 61, 0.14), transparent 30%),
+    linear-gradient(180deg, #eef6ff, #f8fbff 58%, #eef4f9);
+  --text-primary: #24415b;
+  --text-strong: #102235;
+  --text-muted: #486173;
+  --text-subtle: #648094;
+  --surface-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(243, 247, 251, 0.9));
+  --surface-card: rgba(255, 255, 255, 0.88);
+  --surface-soft: rgba(244, 248, 252, 0.85);
+  --border-soft: rgba(16, 34, 53, 0.08);
+  --border-strong: rgba(16, 34, 53, 0.18);
+  --shadow-soft: 0 18px 50px rgba(12, 25, 39, 0.08);
+  --shadow-hover: 0 10px 24px rgba(16, 34, 53, 0.1);
+  --accent-start: #00a6fb;
+  --accent-end: #0066ff;
+  --chip-bg: rgba(0, 91, 150, 0.08);
+  --chip-text: #005b96;
+  --badge-bg: rgba(255, 171, 61, 0.18);
+  --badge-text: #8a5300;
+  --method-chip-bg: rgba(0, 159, 227, 0.1);
+  --method-chip-text: #00567e;
+  --button-bg: #ffffff;
+  --button-ghost-bg: rgba(255, 255, 255, 0.6);
+  --button-border: rgba(16, 34, 53, 0.14);
+  --button-border-strong: rgba(16, 34, 53, 0.26);
+  --state-info-bg: rgba(0, 91, 150, 0.08);
+  --state-info-text: #005b96;
+  --state-success-bg: rgba(32, 171, 87, 0.12);
+  --state-success-text: #146a32;
+  --state-warning-bg: rgba(255, 171, 61, 0.18);
+  --state-warning-text: #8a5300;
+  --state-danger-bg: rgba(220, 53, 69, 0.14);
+  --state-danger-text: #9f1d2b;
+  --ambient-blue: rgba(0, 159, 227, 0.28);
+  --ambient-gold: rgba(255, 171, 61, 0.2);
+  --hero-glow: rgba(0, 166, 251, 0.18);
+  --media-glow: rgba(0, 166, 251, 0.15);
+  background:
+    var(--bg-page);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #dbe8f2;
+    --bg-page:
+      radial-gradient(circle at top left, rgba(19, 139, 255, 0.18), transparent 32%),
+      radial-gradient(circle at right 25%, rgba(255, 171, 61, 0.12), transparent 28%),
+      linear-gradient(180deg, #08131d, #0a1722 58%, #0d1c29);
+    --text-primary: #c6d8e7;
+    --text-strong: #f2f8fc;
+    --text-muted: #aac0d1;
+    --text-subtle: #8fa8bc;
+    --surface-raised: linear-gradient(180deg, rgba(12, 24, 36, 0.92), rgba(10, 21, 32, 0.88));
+    --surface-card: rgba(11, 24, 36, 0.84);
+    --surface-soft: rgba(16, 31, 46, 0.78);
+    --border-soft: rgba(190, 220, 243, 0.08);
+    --border-strong: rgba(190, 220, 243, 0.18);
+    --shadow-soft: 0 18px 50px rgba(0, 0, 0, 0.28);
+    --shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.28);
+    --chip-bg: rgba(61, 157, 255, 0.12);
+    --chip-text: #7cc0ff;
+    --badge-bg: rgba(255, 171, 61, 0.12);
+    --badge-text: #ffc777;
+    --method-chip-bg: rgba(0, 159, 227, 0.14);
+    --method-chip-text: #6ecfff;
+    --button-bg: rgba(15, 28, 41, 0.92);
+    --button-ghost-bg: rgba(16, 31, 46, 0.78);
+    --button-border: rgba(190, 220, 243, 0.12);
+    --button-border-strong: rgba(190, 220, 243, 0.26);
+    --state-info-bg: rgba(61, 157, 255, 0.14);
+    --state-info-text: #7cc0ff;
+    --state-success-bg: rgba(47, 197, 114, 0.14);
+    --state-success-text: #7adea2;
+    --state-warning-bg: rgba(255, 171, 61, 0.16);
+    --state-warning-text: #ffc777;
+    --state-danger-bg: rgba(255, 96, 96, 0.14);
+    --state-danger-text: #ff9c9c;
+    --ambient-blue: rgba(19, 139, 255, 0.18);
+    --ambient-gold: rgba(255, 171, 61, 0.12);
+    --hero-glow: rgba(0, 166, 251, 0.12);
+    --media-glow: rgba(0, 166, 251, 0.1);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--bg-page);
+}
+
+body,
+button,
+a,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--text-strong);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(0, 166, 251, 0.35);
+  outline-offset: 3px;
+}
+
+code {
+  padding: 0.18rem 0.45rem;
+  border-radius: 0.5rem;
+  background: var(--surface-soft);
+  color: var(--text-strong);
+}

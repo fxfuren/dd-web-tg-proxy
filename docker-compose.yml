@@ -1,0 +1,17 @@
+services:
+  dd-web-tg-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dd-web-tg-proxy
+    restart: unless-stopped
+    expose:
+      - "8080"
+    volumes:
+      - ./public/runtime:/usr/share/nginx/html/runtime:ro
+    networks:
+      - edge-proxy
+
+networks:
+  edge-proxy:
+    external: true
