@@ -7,13 +7,17 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.29-alpine AS runtime
-WORKDIR /usr/share/nginx/html
+FROM node:24-alpine AS runtime
+WORKDIR /app
 
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist ./
+ENV PORT=8080
+ENV STATIC_ROOT=/app/dist
+ENV RUNTIME_ROOT=/app/runtime
+
+COPY --from=build /app/dist ./dist
 COPY public/runtime ./runtime
+COPY server ./server
 
 EXPOSE 8080
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["node", "server/probe-server.mjs"]
