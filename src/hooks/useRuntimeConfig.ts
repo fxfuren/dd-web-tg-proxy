@@ -32,8 +32,7 @@ export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
       }
 
       const pollingInterval =
-        currentConfigRef.current?.app.pollingIntervalMs ??
-        DEFAULT_POLLING_INTERVAL_MS
+        currentConfigRef.current?.app.pollingIntervalMs ?? DEFAULT_POLLING_INTERVAL_MS
 
       timeoutId = window.setTimeout(() => {
         void fetchConfig()
@@ -60,10 +59,7 @@ export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
           return
         }
 
-        const isSameVersion = isSameConfigVersion(
-          currentConfigRef.current,
-          parsedConfig,
-        )
+        const isSameVersion = isSameConfigVersion(currentConfigRef.current, parsedConfig)
 
         currentConfigRef.current = parsedConfig
 
@@ -126,7 +122,5 @@ export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
     currentConfigRef.current = data.config
   }, [data.config])
 
-  return {
-    ...data,
-  }
+  return { ...data }
 }

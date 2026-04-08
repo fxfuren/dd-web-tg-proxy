@@ -586,6 +586,4 @@ const server = createServer(async (request, response) => {
   response.end('Not found')
 })
 
-server.listen(port, () => {
-  console.log(`Probe server listening on http://localhost:${port}`)
-})
+server.listen(port)

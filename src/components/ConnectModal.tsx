@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 
 import { copyText } from '../lib/clipboard'
 import { openTelegramProxy } from '../lib/openTelegram'
@@ -18,48 +18,107 @@ type ConnectModalProps = {
   onClose: () => void
 }
 
+const CLOSE_ANIMATION_MS = 260
+
 function getMethodKey(groupId: string, entryId: string, methodId: string) {
   return `${groupId}:${entryId}:${methodId}`
 }
 
+function getProbeTone(state: ProbeState | undefined) {
+  if (!state || state.status === 'idle' || state.status === 'checking') {
+    return 'idle'
+  }
+
+  if (state.status === 'error' || !state.result?.isReachable) {
+    return 'error'
+  }
+
+  return 'success'
+}
+
 function ProbeBadge({ state }: { state: ProbeState | undefined }) {
   if (!state || state.status === 'idle') {
-    return <span className="probe-badge probe-badge--idle">...</span>
-  }
-
-  if (state.status === 'checking') {
-    return <span className="probe-badge probe-badge--checking">Проверка...</span>
-  }
-
-  if (state.status === 'error') {
-    return <span className="probe-badge probe-badge--error">н/д</span>
-  }
-
-  if (state.result?.isReachable) {
     return (
-      <span className="probe-badge probe-badge--success">
-        Пинг
-        {typeof state.result.latencyMs === 'number' ? ` ${state.result.latencyMs} мс` : ''}
+      <span className="pill border border-white/40 bg-white/45 text-page-subtle dark:border-white/10 dark:bg-white/6">
+        Ожидание
       </span>
     )
   }
 
-  return <span className="probe-badge probe-badge--error">н/д</span>
+  if (state.status === 'checking') {
+    return (
+      <span className="pill gap-2 border border-white/40 bg-white/45 text-page-subtle dark:border-white/10 dark:bg-white/6">
+        <span
+          className="h-2 w-2 rounded-full bg-current opacity-70 animate-probe-pulse"
+          aria-hidden="true"
+        />
+        Проверка
+      </span>
+    )
+  }
+
+  if (state.status === 'error' || !state.result?.isReachable) {
+    return (
+      <span className="pill bg-[rgba(255,59,48,0.14)] text-[#a4211a] dark:bg-[rgba(255,96,96,0.18)] dark:text-[#ffb0bb]">
+        н/д
+      </span>
+    )
+  }
+
+  return (
+    <span className="pill bg-[rgba(52,199,89,0.16)] text-[#12773a] dark:bg-[rgba(47,197,114,0.18)] dark:text-[#8be0ab]">
+      Пинг
+      {typeof state.result.latencyMs === 'number' ? ` ${state.result.latencyMs} мс` : ''}
+    </span>
+  )
 }
 
-export function ConnectModal({
-  config,
-  isOpen,
-  onClose,
-}: ConnectModalProps) {
+export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
   const [probeStates, setProbeStates] = useState<Record<string, ProbeState>>({})
   const [openingKey, setOpeningKey] = useState<string | null>(null)
   const [copyKey, setCopyKey] = useState<string | null>(null)
+  const [shouldRender, setShouldRender] = useState(isOpen)
+  const [isClosing, setIsClosing] = useState(false)
 
   const groups = useMemo(() => config.groups, [config.groups])
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setShouldRender(true)
+      setIsClosing(false)
+      return
+    }
+
+    if (!shouldRender) {
+      return
+    }
+
+    setIsClosing(true)
+
+    const timeoutId = window.setTimeout(() => {
+      setShouldRender(false)
+      setIsClosing(false)
+    }, CLOSE_ANIMATION_MS)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [isOpen, shouldRender])
+
+  useEffect(() => {
+    if (!shouldRender) {
+      return
+    }
+
+    document.body.style.overflow = 'hidden'
+
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [shouldRender])
+
+  useEffect(() => {
+    if (!shouldRender) {
       return
     }
 
@@ -128,10 +187,10 @@ export function ConnectModal({
     return () => {
       isCancelled = true
     }
-  }, [groups, isOpen])
+  }, [groups, shouldRender])
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!shouldRender) {
       return
     }
 
@@ -146,9 +205,9 @@ export function ConnectModal({
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen, onClose])
+  }, [shouldRender, onClose])
 
-  if (!isOpen) {
+  if (!shouldRender) {
     return null
   }
 
@@ -174,33 +233,52 @@ export function ConnectModal({
 
   return (
     <div
-      className="connect-modal"
+      className="fixed inset-0 z-20 grid items-end justify-items-center px-2 pb-[max(8px,env(safe-area-inset-bottom,0px))] pt-[max(8px,env(safe-area-inset-top,0px))] md:place-items-center md:px-4 md:py-[max(16px,env(safe-area-inset-top,0px))] animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="connect-modal-title"
     >
       <button
         type="button"
-        className="connect-modal__backdrop"
+        className="absolute inset-0 border-0 bg-[linear-gradient(180deg,rgba(9,16,28,0.16),rgba(9,16,28,0.28)),radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_44%)] backdrop-blur-[26px] backdrop-saturate-110 dark:bg-[linear-gradient(180deg,rgba(5,10,18,0.48),rgba(5,10,18,0.72)),radial-gradient(circle_at_top,rgba(149,189,255,0.08),transparent_40%)]"
         aria-label="Закрыть окно"
         onClick={onClose}
       />
-      <div className="connect-modal__panel">
-        <div className="connect-modal__grabber" aria-hidden="true">
-          <span />
+
+      <div
+        className={`glass-panel sheet-scroll relative z-10 max-h-[min(92vh,920px)] w-full max-w-[820px] origin-bottom overflow-hidden rounded-[30px] border border-white/50 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(246,250,255,0.78))] shadow-[0_34px_90px_rgba(22,34,52,0.22),inset_0_1px_0_rgba(255,255,255,0.88)] dark:border-white/12 dark:bg-[linear-gradient(180deg,rgba(16,24,36,0.9),rgba(12,20,31,0.82))] dark:shadow-[0_34px_90px_rgba(0,0,0,0.44),inset_0_1px_0_rgba(255,255,255,0.08)] ${
+          isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+        }`}
+      >
+        <div className="pointer-events-none absolute inset-0 overflow-clip">
+          <div className="absolute -right-20 -top-24 h-60 w-60 rounded-full bg-[rgba(92,177,255,0.58)] opacity-45 blur-[54px] animate-modal-orb dark:bg-[rgba(92,177,255,0.24)]" />
+          <div className="absolute -bottom-28 -left-24 h-60 w-60 rounded-full bg-[rgba(255,210,140,0.46)] opacity-45 blur-[54px] animate-modal-orb [animation-delay:-4s] dark:bg-[rgba(255,188,111,0.16)]" />
         </div>
 
-        <div className="connect-modal__header">
+        <div className="relative z-10 grid place-items-center pt-2.5">
+          <span className="h-[5px] w-[46px] rounded-full bg-[rgba(116,132,153,0.3)] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] dark:bg-[rgba(177,194,214,0.26)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]" />
+        </div>
+
+        <div className="relative z-10 grid grid-cols-[1fr_auto] items-start gap-3 border-b border-white/45 px-4 pb-3 pt-3 md:px-[22px] md:pb-[18px] md:pt-[14px] dark:border-white/10">
           <div>
-            <p className="connect-modal__eyebrow">Проверка подключения</p>
-            <h2 id="connect-modal-title">Выбери рабочий прокси</h2>
-            <p className="connect-modal__description">
-              Проверяем доступность узла и уже потом открываем Telegram.
+            <p className="mb-1.5 text-[0.78rem] font-bold uppercase tracking-[0.04em] text-page-subtle">
+              Окно подключения
+            </p>
+            <h2
+              id="connect-modal-title"
+              className="text-[clamp(1.35rem,5vw,2.15rem)] leading-[0.96] tracking-[-0.05em] text-page-strong"
+            >
+              Выбери рабочий прокси
+            </h2>
+            <p className="mt-1.5 text-[0.94rem] leading-6 text-page-muted">
+              Сначала проверяем доступность, потом открываем Telegram уже с нужным
+              методом.
             </p>
           </div>
+
           <button
             type="button"
-            className="connect-modal__close"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/50 bg-[linear-gradient(180deg,rgba(255,255,255,0.78),rgba(244,247,251,0.64))] text-[1.25rem] leading-none text-page-strong shadow-[0_10px_22px_rgba(40,61,88,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] transition duration-200 hover:scale-[1.04] hover:shadow-[0_14px_26px_rgba(40,61,88,0.16),inset_0_1px_0_rgba(255,255,255,0.94)] dark:border-white/12 dark:bg-[linear-gradient(180deg,rgba(44,58,77,0.86),rgba(28,39,53,0.76))] dark:shadow-[0_10px_22px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.08)]"
             onClick={onClose}
             aria-label="Закрыть"
           >
@@ -208,29 +286,65 @@ export function ConnectModal({
           </button>
         </div>
 
-        <div className="connect-modal__content">
-          {groups.map((group) => (
-            <section key={group.id} className="modal-group">
-              <div className="modal-group__header">
+        <div className="relative z-10 grid grid-cols-3 gap-2 px-3 pb-3 md:gap-2.5 md:px-4 md:pb-[14px]">
+          {[
+            ['Группы', String(groups.length)],
+            ['Проверка', 'Авто'],
+            ['Открытие', 'Telegram'],
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              className="overflow-hidden rounded-[18px] border border-white/45 bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(245,249,255,0.56))] px-3 py-[11px] shadow-[inset_0_1px_0_rgba(255,255,255,0.74),0_10px_22px_rgba(103,130,162,0.1)] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(37,50,68,0.72),rgba(24,34,47,0.62))] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_22px_rgba(0,0,0,0.16)]"
+            >
+              <span className="mb-1 block text-[0.72rem] font-bold uppercase tracking-[0.04em] text-page-subtle">
+                {label}
+              </span>
+              <strong className="block text-[0.96rem] text-page-strong">{value}</strong>
+            </div>
+          ))}
+        </div>
+
+        <div className="sheet-scroll relative z-10 grid max-h-[calc(92vh-152px)] gap-3 overflow-auto px-3 pb-3 md:max-h-[calc(88vh-164px)] md:px-4 md:pb-[18px]">
+          {groups.map((group, groupIndex) => (
+            <section
+              key={group.id}
+              style={{ ['--group-index' as string]: groupIndex } as CSSProperties}
+              className="grid gap-2.5 animate-item-in [animation-delay:calc(var(--group-index)*70ms)]"
+            >
+              <div className="glass-panel flex flex-col gap-3 rounded-[20px] bg-[linear-gradient(180deg,rgba(255,255,255,0.78),rgba(246,250,255,0.64))] p-3.5 md:flex-row md:items-center md:justify-between md:p-4 dark:bg-[linear-gradient(180deg,rgba(35,48,66,0.72),rgba(24,34,47,0.62))]">
                 <div>
-                  <h3>{group.title}</h3>
-                  {group.description ? <p>{group.description}</p> : null}
+                  <h3 className="tracking-[-0.03em] text-page-strong">{group.title}</h3>
+                  {group.description ? (
+                    <p className="mt-1.5 text-[0.92rem] leading-6 text-page-muted">
+                      {group.description}
+                    </p>
+                  ) : null}
                 </div>
-                {group.badge ? <span className="group-badge">{group.badge}</span> : null}
+                {group.badge ? (
+                  <span className="pill border border-white/50 bg-[var(--chip-bg)] text-[var(--chip-text)]">
+                    {group.badge}
+                  </span>
+                ) : null}
               </div>
 
-              <div className="modal-entry-list">
-                {group.items.map((entry) => (
-                  <article key={entry.id} className="modal-entry-card">
-                    <div className="modal-entry-card__header">
-                      <div>
-                        <h4>{entry.title}</h4>
-                        {entry.note ? <p>{entry.note}</p> : null}
-                      </div>
+              <div className="grid gap-2.5">
+                {group.items.map((entry, entryIndex) => (
+                  <article
+                    key={entry.id}
+                    style={{ ['--entry-index' as string]: entryIndex } as CSSProperties}
+                    className="glass-panel grid gap-2.5 rounded-[20px] bg-[linear-gradient(180deg,rgba(255,255,255,0.8),rgba(247,250,255,0.64))] p-3.5 animate-item-in [animation-delay:calc(var(--entry-index)*80ms)] dark:bg-[linear-gradient(180deg,rgba(30,41,57,0.76),rgba(22,31,43,0.64))]"
+                  >
+                    <div>
+                      <h4 className="tracking-[-0.03em] text-page-strong">{entry.title}</h4>
+                      {entry.note ? (
+                        <p className="mt-1.5 text-[0.92rem] leading-6 text-page-muted">
+                          {entry.note}
+                        </p>
+                      ) : null}
                     </div>
 
-                    <div className="modal-method-list">
-                      {entry.methods.map((method) => {
+                    <div className="grid gap-2.5">
+                      {entry.methods.map((method, methodIndex) => {
                         const key = getMethodKey(group.id, entry.id, method.id)
                         const probeState = probeStates[key]
                         const copyState =
@@ -239,43 +353,55 @@ export function ConnectModal({
                             : copyKey === `error:${key}`
                               ? 'error'
                               : 'idle'
+                        const tone = getProbeTone(probeState)
+                        const rowToneClassName =
+                          tone === 'success'
+                            ? 'border-[rgba(84,199,131,0.22)] bg-[linear-gradient(180deg,rgba(255,255,255,0.84),rgba(236,250,242,0.74))] dark:border-[rgba(66,193,123,0.18)] dark:bg-[linear-gradient(180deg,rgba(33,59,49,0.78),rgba(23,41,35,0.7))]'
+                            : tone === 'error'
+                              ? 'border-[rgba(255,129,120,0.2)] bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,241,241,0.72))] dark:border-[rgba(255,118,118,0.16)] dark:bg-[linear-gradient(180deg,rgba(68,36,41,0.8),rgba(44,25,28,0.72))]'
+                              : 'border-white/45 bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(242,247,255,0.58))] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(37,50,68,0.64),rgba(24,34,47,0.56))]'
 
                         return (
-                          <div key={method.id} className="modal-method-row">
-                            <div className="modal-method-row__top">
-                              <div className="modal-method-row__labels">
-                                <span className="method-chip">{method.label}</span>
-                                <code>
+                          <div
+                            key={method.id}
+                            style={{ ['--method-index' as string]: methodIndex } as CSSProperties}
+                            className={`grid gap-2.5 rounded-[18px] border p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] transition duration-200 hover:-translate-y-px hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.76),0_16px_28px_rgba(99,128,164,0.1)] animate-item-in [animation-delay:calc(var(--method-index)*70ms)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${rowToneClassName}`}
+                          >
+                            <div className="grid gap-2.5 md:grid-cols-[1fr_auto] md:items-center">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="pill border border-white/50 bg-[var(--method-chip-bg)] text-[var(--method-chip-text)]">
+                                  {method.label}
+                                </span>
+                                <code className="[overflow-wrap:anywhere] text-[0.86rem]">
                                   {method.server}:{method.port}
                                 </code>
                               </div>
                               <ProbeBadge state={probeState} />
                             </div>
 
-                            {probeState?.result?.isReachable ? (
-                              <p className="modal-method-row__hint">
-                                {probeState.result.message ?? 'Прокси подтвердил работу на сервере.'}
-                              </p>
-                            ) : probeState?.status === 'error' ? (
-                              <p className="modal-method-row__hint">
-                                {probeState.message ?? 'Проверка не удалась.'}
-                              </p>
-                            ) : probeState?.result?.message ? (
-                              <p className="modal-method-row__hint">{probeState.result.message}</p>
-                            ) : null}
+                            <p className="text-[0.9rem] leading-6 text-page-muted">
+                              {probeState?.result?.isReachable
+                                ? probeState.result.message ??
+                                  'Прокси отвечает. Можно открывать его в Telegram.'
+                                : probeState?.status === 'error'
+                                  ? probeState.message ?? 'Проверка не удалась.'
+                                  : probeState?.result?.message ??
+                                    'Ждем завершения проверки сервера.'}
+                            </p>
 
-                            <div className="modal-method-row__actions">
+                            <div className="grid gap-2.5 sm:grid-cols-2">
                               <button
                                 type="button"
-                                className="action-button action-button--primary"
+                                className="action-primary w-full"
                                 onClick={() => void handleOpen(key, method)}
                                 disabled={openingKey === key}
                               >
                                 {openingKey === key ? 'Открываем...' : 'Подключить'}
                               </button>
+
                               <button
                                 type="button"
-                                className="action-button action-button--ghost"
+                                className="action-secondary w-full"
                                 onClick={() => void handleCopy(key, method)}
                               >
                                 {copyState === 'done'

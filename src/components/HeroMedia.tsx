@@ -8,6 +8,9 @@ type HeroMediaProps = {
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 
+const mediaFrameClassName =
+  'glass-card animate-float-card relative grid min-h-[180px] w-full max-w-[300px] place-items-center rounded-[24px] p-3 sm:max-w-[340px] sm:min-h-[220px] md:max-w-[420px] md:min-h-[280px] md:rounded-[30px] md:p-[18px] xl:h-full xl:max-w-none xl:p-6'
+
 export function HeroMedia({ media }: HeroMediaProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [loadState, setLoadState] = useState<LoadState>('idle')
@@ -79,7 +82,9 @@ export function HeroMedia({ media }: HeroMediaProps) {
 
   if (!media) {
     return (
-      <div className="hero-media hero-media--placeholder">
+      <div
+        className={`${mediaFrameClassName} border border-dashed border-white/40 text-center text-page-subtle dark:border-white/12`}
+      >
         <span>Добавь сюда GIF или Lottie через runtime-конфиг.</span>
       </div>
     )
@@ -88,20 +93,28 @@ export function HeroMedia({ media }: HeroMediaProps) {
   if (media.type === 'lottie') {
     if (loadState === 'error') {
       return (
-        <div className="hero-media hero-media--placeholder">
+        <div
+          className={`${mediaFrameClassName} border border-dashed border-white/40 text-center text-page-subtle dark:border-white/12`}
+        >
           <span>Не удалось загрузить Lottie. Проверь путь и формат JSON.</span>
         </div>
       )
     }
 
     return (
-      <div className="hero-media">
+      <div className={mediaFrameClassName}>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[24px] bg-[radial-gradient(circle_at_top,var(--media-glow),transparent_58%),linear-gradient(180deg,rgba(255,255,255,0.18),transparent_54%)] md:rounded-[30px]"
+        />
         {loadState === 'loading' ? (
-          <div className="hero-media__loading">Загружаем анимацию...</div>
+          <div className="absolute inset-0 grid place-items-center text-page-subtle">
+            Загружаем анимацию...
+          </div>
         ) : null}
         <div
           ref={containerRef}
-          className={`hero-media__lottie ${loadState === 'ready' ? 'is-ready' : ''}`}
+          className={`relative max-h-[220px] w-full transition-opacity duration-200 sm:max-h-[280px] md:max-h-[340px] xl:max-h-[420px] ${loadState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
           aria-label={media.alt}
         />
       </div>
@@ -109,8 +122,17 @@ export function HeroMedia({ media }: HeroMediaProps) {
   }
 
   return (
-    <div className="hero-media">
-      <img src={media.src} alt={media.alt} loading="eager" />
+    <div className={mediaFrameClassName}>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[24px] bg-[radial-gradient(circle_at_top,var(--media-glow),transparent_58%),linear-gradient(180deg,rgba(255,255,255,0.18),transparent_54%)] md:rounded-[30px]"
+      />
+      <img
+        src={media.src}
+        alt={media.alt}
+        loading="eager"
+        className="relative max-h-[220px] max-w-full sm:max-h-[280px] md:max-h-[340px] xl:max-h-[420px]"
+      />
     </div>
   )
 }
