@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+server/private/*
+!server/private/.gitkeep
 
 # Editor directories and files
 .vscode/*

@@ -1,15 +1,15 @@
 # DD Web TG Proxy
 
-Внутреннее веб-приложение для выдачи Telegram proxy-ссылок с runtime-конфигом, Lottie/GIF и модальным окном проверки доступности перед подключением.
+Внутреннее веб-приложение для выдачи Telegram proxy-ссылок с runtime-конфигом, Lottie/GIF и серверным хранением реальных прокси.
 
 ## Что умеет
 
-- читает группы и proxy-методы из `public/runtime/app-config.json`
-- автоматически подхватывает изменения JSON без пересборки контейнера
-- поддерживает `GIF` и `Lottie` через runtime-конфиг
-- открывает модальное окно подключения вместо раскрывающихся списков
-- проверяет доступность `server:port` через встроенный probe API перед открытием Telegram
-- не публикует порт наружу в `docker-compose`
+- читает публичные группы и методы из `public/runtime/app-config.json`
+- не хранит `server`, `port`, `secret` и `tg://proxy?...` в браузере
+- проверяет прокси через `/api/probe` только по `groupId/itemId/methodId`
+- отдает ссылку подключения через `/api/connect` только в момент нажатия `Подключить`
+- хранит реальные прокси только на сервере в `server/private/proxies.json`
+- автоматически подхватывает изменения runtime JSON без пересборки контейнера
 
 ## Локальный запуск
 
@@ -18,59 +18,31 @@ npm install
 npm run dev
 ```
 
-`npm run dev` поднимает сразу:
+`npm run dev` поднимает:
 
 - Vite dev server
-- локальный probe API на `127.0.0.1:8787`
+- локальный backend на `127.0.0.1:8787`
 
-Фронтенд получает runtime-конфиг по `/runtime/app-config.json`, а проверку доступности делает через `/api/probe`.
+## Архитектура данных
 
-## Что показывает проверка
+### Публичный runtime-конфиг
 
-Проверка меряет TCP-connect до `server:port` и возвращает:
-
-- доступен ли узел
-- примерную задержку подключения
-- причину ошибки, если соединение не открылось
-
-Это полезная предварительная проверка, но не полная валидация MTProto-рукопожатия Telegram.
-
-## Структура runtime-конфига
+Файл `public/runtime/app-config.json` видит браузер. В нем должны быть только безопасные данные:
 
 ```json
 {
-  "version": "2026-04-07-default",
-  "updatedAt": "2026-04-07T18:00:00.000Z",
-  "app": {
-    "title": "DenDenVPN",
-    "subtitle": "Быстрый доступ к proxy-ссылкам",
-    "description": "Проверим доступность прокси и поможем выбрать рабочий вариант.",
-    "pollingIntervalMs": 30000,
-    "media": {
-      "type": "lottie",
-      "src": "/assets/MottyEmojiAnim_57c16147-no-sub-palette.json",
-      "alt": "Telegram connectivity animation"
-    }
-  },
   "groups": [
     {
       "id": "bs",
       "title": "При БС",
-      "description": "Группа для режима белых списков.",
-      "badge": "По умолчанию",
       "items": [
         {
-          "id": "main",
+          "id": "bs-main",
           "title": "Основной пул",
-          "note": "Набор методов для подключения.",
           "methods": [
             {
-              "id": "main-simple",
-              "label": "Simple",
-              "telegramUrl": "tg://proxy?server=host.example&port=443&secret=secret",
-              "server": "host.example",
-              "port": 443,
-              "secret": "secret"
+              "id": "bs-main-simple",
+              "label": "Simple"
             }
           ]
         }
@@ -80,13 +52,55 @@ npm run dev
 }
 ```
 
-## Обновление прокси на лету
+### Приватный store на сервере
 
-1. Меняй `public/runtime/app-config.json` или mounted-файл с тем же содержимым.
-2. Обновляй `version` или `updatedAt`.
-3. UI сам перечитает конфиг по `pollingIntervalMs`.
+Реальные прокси лежат только на сервере в обычном JSON:
 
-Если новый JSON невалидный, UI сохранит последнюю рабочую версию.
+- `server/private/proxies.json`
+
+Формат:
+
+```json
+{
+  "version": "2026-04-08-private-store",
+  "updatedAt": "2026-04-08T20:30:00.000Z",
+  "methods": [
+    {
+      "groupId": "bs",
+      "entryId": "bs-main",
+      "methodId": "bs-main-simple",
+      "server": "host.example",
+      "port": 443,
+      "secret": "secret"
+    }
+  ]
+}
+```
+
+## Как работает подключение
+
+1. UI загружает только публичный `app-config.json`.
+2. Пользователь открывает модалку.
+3. UI отправляет `groupId/itemId/methodId` на `/api/probe`.
+4. Backend находит реальный прокси в `server/private/proxies.json` и проверяет его.
+5. При нажатии `Подключить` UI вызывает `/api/connect`.
+6. Backend отдает готовые `tg://proxy?...` и `https://t.me/proxy?...`.
+
+## Как обновлять прокси
+
+### Если меняются группы и подписи
+
+Меняй `public/runtime/app-config.json` и обновляй `version` или `updatedAt`.
+
+### Если меняются реальные прокси
+
+Меняй:
+
+```bash
+server/private/proxies.json
+```
+
+Backend перечитает файл автоматически при следующем запросе, если поменялось время изменения файла.
 
 ## Docker
 
@@ -97,13 +111,14 @@ docker compose up -d --build
 
 Сервис доступен внутри сети `edge-proxy` по имени `dd-web-tg-proxy:8080`. Наружу порт не публикуется.
 
-## Mounted runtime config
+## Mounted volumes
 
-В `docker-compose.yml` уже подключен volume:
+В `docker-compose.yml` уже подключены volume:
 
 ```yaml
 volumes:
   - ./public/runtime:/app/runtime:ro
+  - ./server/private:/app/private:ro
 ```
 
-Это позволяет менять `public/runtime/app-config.json` на хосте без rebuild образа.
+Это позволяет менять и публичный config, и серверный store без rebuild образа.

@@ -1,7 +1,12 @@
-import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import {
+  createHash,
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+} from 'node:crypto'
 import { createServer } from 'node:http'
 import { createReadStream, existsSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import net from 'node:net'
 import tls from 'node:tls'
@@ -10,6 +15,10 @@ const port = Number(process.env.PORT ?? '8787')
 const staticRoot = process.env.STATIC_ROOT ?? ''
 const runtimeRoot = process.env.RUNTIME_ROOT ?? join(process.cwd(), 'public', 'runtime')
 const probeTimeoutMs = Number(process.env.PROBE_TIMEOUT_MS ?? '5000')
+const privateStorePath =
+  process.env.PROXY_PRIVATE_STORE_PATH ??
+  join(process.cwd(), 'server', 'private', 'proxies.json')
+
 const resPqConstructor = 0x05162463
 const reqPqMultiConstructor = 0xbe7e8ef1
 const paddedIntermediateTransport = 0xdddddddd
@@ -28,18 +37,17 @@ const mimeTypes = {
   '.webp': 'image/webp',
 }
 
+let privateStoreCache = {
+  mtimeMs: 0,
+  data: null,
+}
+
 function sha256(buffer) {
   return createHash('sha256').update(buffer).digest()
 }
 
 function reverseBuffer(buffer) {
   return Buffer.from(buffer).reverse()
-}
-
-function writeInt32LE(value) {
-  const buffer = Buffer.alloc(4)
-  buffer.writeInt32LE(value, 0)
-  return buffer
 }
 
 function writeUInt32LE(value) {
@@ -309,23 +317,14 @@ function probeMtprotoViaDc({ server, port: targetPort, secret, dcId, timeoutMs =
             continue
           }
 
-          if (parsedResponse.ok) {
-            finish({
-              isReachable: true,
-              latencyMs: Date.now() - startedAt,
-              message: parsedResponse.message,
-            })
-          } else {
-            finish({
-              isReachable: false,
-              latencyMs: Date.now() - startedAt,
-              message: parsedResponse.message,
-            })
-          }
-
+          finish({
+            isReachable: parsedResponse.ok,
+            latencyMs: Date.now() - startedAt,
+            message: parsedResponse.message,
+          })
           return
         }
-      } catch (error) {
+      } catch {
         finish({
           isReachable: false,
           errorCode: 'PARSE_ERROR',
@@ -443,6 +442,79 @@ async function probeMtprotoProxy({ server, port: targetPort, secretHex }) {
   )
 }
 
+function validatePrivateStore(store) {
+  if (!store || typeof store !== 'object' || !Array.isArray(store.methods)) {
+    throw new Error('Приватный proxy-store имеет неверный формат.')
+  }
+
+  for (const method of store.methods) {
+    const isValid =
+      method &&
+      typeof method.groupId === 'string' &&
+      typeof method.entryId === 'string' &&
+      typeof method.methodId === 'string' &&
+      typeof method.server === 'string' &&
+      Number.isInteger(method.port) &&
+      method.port >= 1 &&
+      method.port <= 65535 &&
+      typeof method.secret === 'string'
+
+    if (!isValid) {
+      throw new Error('Приватный proxy-store содержит некорректную запись.')
+    }
+  }
+
+  return store
+}
+
+async function readPrivateStore() {
+  const fileStat = await stat(privateStorePath)
+
+  if (privateStoreCache.data && privateStoreCache.mtimeMs === fileStat.mtimeMs) {
+    return privateStoreCache.data
+  }
+
+  const rawStore = JSON.parse(await readFile(privateStorePath, 'utf8'))
+  const validatedStore = validatePrivateStore(rawStore)
+
+  privateStoreCache = {
+    mtimeMs: fileStat.mtimeMs,
+    data: validatedStore,
+  }
+
+  return validatedStore
+}
+
+function buildMethodMapKey({ groupId, entryId, methodId }) {
+  return `${groupId}:${entryId}:${methodId}`
+}
+
+async function getPrivateMethod(methodRef) {
+  const store = await readPrivateStore()
+  const targetKey = buildMethodMapKey(methodRef)
+
+  const method = store.methods.find((entry) => buildMethodMapKey(entry) === targetKey)
+
+  if (!method) {
+    throw new Error('Метод не найден в приватном proxy-store.')
+  }
+
+  return method
+}
+
+function buildTelegramLinks(method) {
+  const search = new URLSearchParams({
+    server: method.server,
+    port: String(method.port),
+    secret: method.secret,
+  }).toString()
+
+  return {
+    appLink: `tg://proxy?${search}`,
+    webLink: `https://t.me/proxy?${search}`,
+  }
+}
+
 function sendJson(response, statusCode, payload, headers = {}) {
   response.writeHead(statusCode, {
     'content-type': 'application/json; charset=utf-8',
@@ -467,6 +539,18 @@ function readRequestBody(request) {
     request.on('end', () => resolve(body))
     request.on('error', reject)
   })
+}
+
+function readMethodRef(payload) {
+  const groupId = typeof payload.groupId === 'string' ? payload.groupId.trim() : ''
+  const entryId = typeof payload.entryId === 'string' ? payload.entryId.trim() : ''
+  const methodId = typeof payload.methodId === 'string' ? payload.methodId.trim() : ''
+
+  if (!groupId || !entryId || !methodId) {
+    throw new Error('Некорректные идентификаторы метода.')
+  }
+
+  return { groupId, entryId, methodId }
 }
 
 function getSafePath(root, requestPath) {
@@ -519,35 +603,39 @@ const server = createServer(async (request, response) => {
   if (request.method === 'POST' && requestUrl.pathname === '/api/probe') {
     try {
       const rawBody = await readRequestBody(request)
-      const payload = rawBody ? JSON.parse(rawBody) : {}
-      const serverName = typeof payload.server === 'string' ? payload.server.trim() : ''
-      const targetPort = Number(payload.port)
-      const secretHex = typeof payload.secret === 'string' ? payload.secret.trim() : ''
-
-      if (
-        !serverName ||
-        !Number.isInteger(targetPort) ||
-        targetPort < 1 ||
-        targetPort > 65535 ||
-        !secretHex
-      ) {
-        sendJson(response, 400, {
-          message: 'Некорректные параметры для проверки.',
-        })
-        return
-      }
-
+      const methodRef = readMethodRef(rawBody ? JSON.parse(rawBody) : {})
+      const method = await getPrivateMethod(methodRef)
       const result = await probeMtprotoProxy({
-        server: serverName,
-        port: targetPort,
-        secretHex,
+        server: method.server,
+        port: method.port,
+        secretHex: method.secret,
       })
 
       sendJson(response, 200, result)
       return
     } catch (error) {
       sendJson(response, 500, {
-        message: error instanceof Error ? error.message : 'Проверка завершилась с ошибкой.',
+        message:
+          error instanceof Error ? error.message : 'Проверка завершилась с ошибкой.',
+      })
+      return
+    }
+  }
+
+  if (request.method === 'POST' && requestUrl.pathname === '/api/connect') {
+    try {
+      const rawBody = await readRequestBody(request)
+      const methodRef = readMethodRef(rawBody ? JSON.parse(rawBody) : {})
+      const method = await getPrivateMethod(methodRef)
+
+      sendJson(response, 200, buildTelegramLinks(method))
+      return
+    } catch (error) {
+      sendJson(response, 500, {
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Не удалось подготовить ссылку подключения.',
       })
       return
     }

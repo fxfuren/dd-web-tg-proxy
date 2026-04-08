@@ -3,10 +3,6 @@ export type MediaType = 'gif' | 'lottie'
 export type ProxyMethod = {
   id: string
   label: string
-  telegramUrl: string
-  server: string
-  port: number
-  secret: string
 }
 
 export type ProxyEntry = {
@@ -43,10 +39,21 @@ export type RuntimeConfig = {
 
 export type RemoteState = 'loading' | 'ready' | 'empty' | 'error'
 
+export type ProxyMethodRef = {
+  groupId: string
+  entryId: string
+  methodId: string
+}
+
 export type ProxyProbeResult = {
   checkedAt: string
   isReachable: boolean
   latencyMs?: number
   errorCode?: string
   message?: string
+}
+
+export type ProxyConnectResult = {
+  appLink: string
+  webLink: string
 }

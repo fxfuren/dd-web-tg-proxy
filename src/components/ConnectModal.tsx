@@ -2,9 +2,13 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 
 import { copyText } from '../lib/clipboard'
 import { openTelegramProxy } from '../lib/openTelegram'
-import { probeProxyMethod } from '../lib/proxyProbe'
-import { getPrimaryTelegramLink } from '../lib/telegram'
-import type { ProxyMethod, ProxyProbeResult, RuntimeConfig } from '../types'
+import { probeProxyMethod, resolveProxyMethod } from '../lib/proxyAccess'
+import type {
+  ProxyMethod,
+  ProxyMethodRef,
+  ProxyProbeResult,
+  RuntimeConfig,
+} from '../types'
 
 type ProbeState = {
   status: 'idle' | 'checking' | 'ready' | 'error'
@@ -22,6 +26,14 @@ const CLOSE_ANIMATION_MS = 260
 
 function getMethodKey(groupId: string, entryId: string, methodId: string) {
   return `${groupId}:${entryId}:${methodId}`
+}
+
+function createMethodRef(
+  groupId: string,
+  entryId: string,
+  methodId: string,
+): ProxyMethodRef {
+  return { groupId, entryId, methodId }
 }
 
 function getProbeTone(state: ProbeState | undefined) {
@@ -149,7 +161,9 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
           const key = getMethodKey(groupId, entryId, method.id)
 
           try {
-            const result = await probeProxyMethod(method)
+            const result = await probeProxyMethod(
+              createMethodRef(groupId, entryId, method.id),
+            )
 
             if (isCancelled) {
               return
@@ -211,10 +225,11 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
     return null
   }
 
-  const handleOpen = async (key: string, method: ProxyMethod) => {
+  const handleOpen = async (key: string, ref: ProxyMethodRef) => {
     try {
       setOpeningKey(key)
-      await openTelegramProxy(method)
+      const result = await resolveProxyMethod(ref)
+      await openTelegramProxy(result)
     } finally {
       window.setTimeout(() => {
         setOpeningKey(null)
@@ -222,13 +237,40 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
     }
   }
 
-  const handleCopy = async (key: string, method: ProxyMethod) => {
-    const copied = await copyText(getPrimaryTelegramLink(method))
-    setCopyKey(copied ? key : `error:${key}`)
+  const handleCopy = async (key: string, ref: ProxyMethodRef) => {
+    try {
+      const result = await resolveProxyMethod(ref)
+      const copied = await copyText(result.webLink)
+      setCopyKey(copied ? key : `error:${key}`)
+    } catch {
+      setCopyKey(`error:${key}`)
+    }
 
     window.setTimeout(() => {
       setCopyKey(null)
     }, 1800)
+  }
+
+  const renderMethodHint = (
+    method: ProxyMethod,
+    probeState: ProbeState | undefined,
+  ) => {
+    if (probeState?.result?.isReachable) {
+      return (
+        probeState.result.message ??
+        `Метод ${method.label} доступен. Можно открывать его в Telegram.`
+      )
+    }
+
+    if (probeState?.status === 'error') {
+      return probeState.message ?? 'Проверка не удалась.'
+    }
+
+    if (probeState?.result?.message) {
+      return probeState.result.message
+    }
+
+    return 'Ждем завершения проверки сервера.'
   }
 
   return (
@@ -271,8 +313,8 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
               Выбери рабочий прокси
             </h2>
             <p className="mt-1.5 text-[0.94rem] leading-6 text-page-muted">
-              Сначала проверяем доступность, потом открываем Telegram уже с нужным
-              методом.
+              Публичный конфиг не хранит секреты. Все реальные данные берутся только
+              с сервера в момент проверки или подключения.
             </p>
           </div>
 
@@ -289,8 +331,8 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
         <div className="relative z-10 grid grid-cols-3 gap-2 px-3 pb-3 md:gap-2.5 md:px-4 md:pb-[14px]">
           {[
             ['Группы', String(groups.length)],
-            ['Проверка', 'Авто'],
-            ['Открытие', 'Telegram'],
+            ['Проверка', 'Сервер'],
+            ['Секреты', 'Скрыты'],
           ].map(([label, value]) => (
             <div
               key={label}
@@ -346,6 +388,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                     <div className="grid gap-2.5">
                       {entry.methods.map((method, methodIndex) => {
                         const key = getMethodKey(group.id, entry.id, method.id)
+                        const methodRef = createMethodRef(group.id, entry.id, method.id)
                         const probeState = probeStates[key]
                         const copyState =
                           copyKey === key
@@ -372,28 +415,22 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                                 <span className="pill border border-white/50 bg-[var(--method-chip-bg)] text-[var(--method-chip-text)]">
                                   {method.label}
                                 </span>
-                                <code className="[overflow-wrap:anywhere] text-[0.86rem]">
-                                  {method.server}:{method.port}
-                                </code>
+                                <span className="text-sm font-medium text-page-subtle">
+                                  ID: {method.id}
+                                </span>
                               </div>
                               <ProbeBadge state={probeState} />
                             </div>
 
                             <p className="text-[0.9rem] leading-6 text-page-muted">
-                              {probeState?.result?.isReachable
-                                ? probeState.result.message ??
-                                  'Прокси отвечает. Можно открывать его в Telegram.'
-                                : probeState?.status === 'error'
-                                  ? probeState.message ?? 'Проверка не удалась.'
-                                  : probeState?.result?.message ??
-                                    'Ждем завершения проверки сервера.'}
+                              {renderMethodHint(method, probeState)}
                             </p>
 
                             <div className="grid gap-2.5 sm:grid-cols-2">
                               <button
                                 type="button"
                                 className="action-primary w-full"
-                                onClick={() => void handleOpen(key, method)}
+                                onClick={() => void handleOpen(key, methodRef)}
                                 disabled={openingKey === key}
                               >
                                 {openingKey === key ? 'Открываем...' : 'Подключить'}
@@ -402,7 +439,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                               <button
                                 type="button"
                                 className="action-secondary w-full"
-                                onClick={() => void handleCopy(key, method)}
+                                onClick={() => void handleCopy(key, methodRef)}
                               >
                                 {copyState === 'done'
                                   ? 'Скопировано'

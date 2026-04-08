@@ -9,6 +9,7 @@ services:
       - "8080"
     volumes:
       - ./public/runtime:/app/runtime:ro
+      - ./server/private:/app/private:ro
     networks:
       - edge-proxy
 

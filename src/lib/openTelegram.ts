@@ -1,5 +1,4 @@
-import { getPrimaryTelegramLink, toTelegramWebLink } from './telegram'
-import type { ProxyMethod } from '../types'
+import type { ProxyConnectResult } from '../types'
 
 function openLink(url: string) {
   const anchor = document.createElement('a')
@@ -10,9 +9,9 @@ function openLink(url: string) {
   anchor.remove()
 }
 
-export async function openTelegramProxy(method: ProxyMethod): Promise<void> {
-  const appLink = getPrimaryTelegramLink(method)
-  const fallbackLink = toTelegramWebLink(method.telegramUrl)
+export async function openTelegramProxy(
+  connectResult: ProxyConnectResult,
+): Promise<void> {
   let appWasOpened = false
 
   const handleAppSwitch = () => {
@@ -22,12 +21,12 @@ export async function openTelegramProxy(method: ProxyMethod): Promise<void> {
   window.addEventListener('blur', handleAppSwitch, { once: true })
   document.addEventListener('visibilitychange', handleAppSwitch, { once: true })
 
-  openLink(appLink)
+  openLink(connectResult.appLink)
 
   await new Promise<void>((resolve) => {
     window.setTimeout(() => {
       if (!appWasOpened && document.visibilityState === 'visible') {
-        openLink(fallbackLink)
+        openLink(connectResult.webLink)
       }
 
       resolve()

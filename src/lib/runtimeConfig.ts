@@ -5,10 +5,6 @@ import type { RuntimeConfig } from '../types'
 const proxyMethodSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
-  telegramUrl: z.string().url(),
-  server: z.string().min(1),
-  port: z.number().int().min(1).max(65535),
-  secret: z.string().min(1),
 })
 
 const proxyEntrySchema = z.object({
@@ -57,7 +53,5 @@ export function isSameConfigVersion(
     return false
   }
 
-  return (
-    current.version === next.version && current.updatedAt === next.updatedAt
-  )
+  return current.version === next.version && current.updatedAt === next.updatedAt
 }
