@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { RuntimeConfig } from '../types'
 
@@ -6,42 +6,74 @@ type HeroMediaProps = {
   media: RuntimeConfig['app']['media']
 }
 
-const LottiePlayer = lazy(async () => {
-  const module = await import('lottie-react')
-  return { default: module.default }
-})
+type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 
 export function HeroMedia({ media }: HeroMediaProps) {
-  const [animationData, setAnimationData] = useState<object | null>(null)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const [loadState, setLoadState] = useState<LoadState>('idle')
 
   useEffect(() => {
-    if (!media || media.type !== 'lottie') {
+    if (!media) {
+      setLoadState('idle')
+      return
+    }
+
+    if (media.type !== 'lottie') {
+      setLoadState('ready')
       return
     }
 
     let isMounted = true
+    let destroyAnimation: (() => void) | undefined
+    const container = containerRef.current
+    setLoadState('loading')
 
-    void fetch(media.src, { cache: 'force-cache' })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`)
+    void (async () => {
+      try {
+        const [{ default: lottie }, animationData] = await Promise.all([
+          import('lottie-web'),
+          fetch(media.src, { cache: 'force-cache' }).then((response) => {
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status}`)
+            }
+
+            return response.json()
+          }),
+        ])
+
+        if (!isMounted || !container) {
+          return
         }
 
-        return response.json()
-      })
-      .then((data) => {
-        if (isMounted) {
-          setAnimationData(data)
+        container.innerHTML = ''
+
+        const animation = lottie.loadAnimation({
+          container,
+          renderer: 'svg',
+          loop: true,
+          autoplay: true,
+          animationData,
+        })
+
+        destroyAnimation = () => {
+          animation.destroy()
         }
-      })
-      .catch(() => {
+
+        setLoadState('ready')
+      } catch {
         if (isMounted) {
-          setAnimationData(null)
+          setLoadState('error')
         }
-      })
+      }
+    })()
 
     return () => {
       isMounted = false
+      destroyAnimation?.()
+
+      if (container) {
+        container.innerHTML = ''
+      }
     }
   }, [media])
 
@@ -54,19 +86,24 @@ export function HeroMedia({ media }: HeroMediaProps) {
   }
 
   if (media.type === 'lottie') {
-    if (animationData) {
+    if (loadState === 'error') {
       return (
-        <div className="hero-media" aria-label={media.alt}>
-          <Suspense fallback={<span>Загружаем анимацию...</span>}>
-            <LottiePlayer animationData={animationData} loop autoplay />
-          </Suspense>
+        <div className="hero-media hero-media--placeholder">
+          <span>Не удалось загрузить Lottie. Проверь путь и формат JSON.</span>
         </div>
       )
     }
 
     return (
-      <div className="hero-media hero-media--placeholder">
-        <span>Не удалось загрузить Lottie. Проверь путь в runtime-конфиге.</span>
+      <div className="hero-media">
+        {loadState === 'loading' ? (
+          <div className="hero-media__loading">Загружаем анимацию...</div>
+        ) : null}
+        <div
+          ref={containerRef}
+          className={`hero-media__lottie ${loadState === 'ready' ? 'is-ready' : ''}`}
+          aria-label={media.alt}
+        />
       </div>
     )
   }

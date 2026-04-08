@@ -1,78 +1,78 @@
 {
-	"version": "2026-04-07-default",
-	"updatedAt": "2026-04-07T18:00:00.000Z",
-	"app": {
-		"title": "DenDenVPN",
-		"subtitle": "Быстрый доступ к актуальным proxy-ссылкам для Telegram",
-		"description": "Нажми кнопку ниже для автоматического подключения или выбери нужный вариант вручную.",
-		"pollingIntervalMs": 30000,
-		"media": {
-			"type": "gif",
-			"src": "/assets/telegram.gif",
-			"alt": "Telegram connectivity animation"
-		}
-	},
-	"groups": [
-		{
-			"id": "bs",
-			"title": "При БС",
-			"description": "Группа для подключений, которые нужны в режиме белых списков или во время ограничений.",
-			"badge": "По умолчанию",
-			"items": [
-				{
-					"id": "bs-main",
-					"title": "Основной пул",
-					"note": "Можешь добавить сюда любые Simple, Secure и TLS методы.",
-					"methods": [
-						{
-							"id": "bs-main-simple",
-							"label": "Simple",
-							"telegramUrl": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dcaae509a2455bbfc6165f1708fd5c58",
-							"server": "max.ru.rightarion.ru",
-							"port": 443,
-							"secret": "dcaae509a2455bbfc6165f1708fd5c58"
-						},
-						{
-							"id": "bs-main-secure",
-							"label": "Secure",
-							"telegramUrl": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dddcaae509a2455bbfc6165f1708fd5c58",
-							"server": "max.ru.rightarion.ru",
-							"port": 443,
-							"secret": "dddcaae509a2455bbfc6165f1708fd5c58"
-						},
-						{
-							"id": "bs-main-tls",
-							"label": "TLS",
-							"telegramUrl": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=eedcaae509a2455bbfc6165f1708fd5c586d61782e7275",
-							"server": "max.ru.rightarion.ru",
-							"port": 443,
-							"secret": "eedcaae509a2455bbfc6165f1708fd5c586d61782e7275"
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "default",
-			"title": "Обычные",
-			"description": "Стандартные группы прокси без жесткой привязки к белым спискам.",
-			"items": [
-				{
-					"id": "default-sample",
-					"title": "Резервный набор",
-					"note": "Замени этот блок на свои реальные прокси или добавь новые карточки.",
-					"methods": [
-						{
-							"id": "default-sample-simple",
-							"label": "Simple",
-							"telegramUrl": "tg://proxy?server=example.org&port=443&secret=00112233445566778899aabbccddeeff",
-							"server": "example.org",
-							"port": 443,
-							"secret": "00112233445566778899aabbccddeeff"
-						}
-					]
-				}
-			]
-		}
-	]
+  "version": "2026-04-08-mtproto-check",
+  "updatedAt": "2026-04-08T18:00:00.000Z",
+  "app": {
+    "title": "DenDenVPN",
+    "subtitle": "Быстрый доступ к актуальным proxy-ссылкам для Telegram",
+    "description": "Открой окно подключения, дождись проверки и выбери рабочий прокси.",
+    "pollingIntervalMs": 30000,
+    "media": {
+      "type": "lottie",
+      "src": "/assets/MottyEmojiAnim_57c16147-no-sub-palette.json",
+      "alt": "Telegram connectivity animation"
+    }
+  },
+  "groups": [
+    {
+      "id": "bs",
+      "title": "При БС",
+      "description": "Группа для подключений, которые нужны в режиме белых списков или во время ограничений.",
+      "badge": "По умолчанию",
+      "items": [
+        {
+          "id": "bs-main",
+          "title": "Основной пул",
+          "note": "Simple, Secure и TLS методы для одного прокси.",
+          "methods": [
+            {
+              "id": "bs-main-simple",
+              "label": "Simple",
+              "telegramUrl": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dcaae509a2455bbfc6165f1708fd5c58",
+              "server": "max.ru.rightarion.ru",
+              "port": 443,
+              "secret": "dcaae509a2455bbfc6165f1708fd5c58"
+            },
+            {
+              "id": "bs-main-secure",
+              "label": "Secure",
+              "telegramUrl": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dddcaae509a2455bbfc6165f1708fd5c58",
+              "server": "max.ru.rightarion.ru",
+              "port": 443,
+              "secret": "dddcaae509a2455bbfc6165f1708fd5c58"
+            },
+            {
+              "id": "bs-main-tls",
+              "label": "TLS",
+              "telegramUrl": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=eedcaae509a2455bbfc6165f1708fd5c586d61782e7275",
+              "server": "max.ru.rightarion.ru",
+              "port": 443,
+              "secret": "eedcaae509a2455bbfc6165f1708fd5c586d61782e7275"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "default",
+      "title": "Обычные",
+      "description": "Добавь сюда свои обычные прокси, если они нужны отдельно от режима БС.",
+      "items": [
+        {
+          "id": "default-sample",
+          "title": "Резервный набор",
+          "note": "Тестовый обычный прокси для проверки статуса.",
+          "methods": [
+            {
+              "id": "default-sample-simple",
+              "label": "Simple",
+              "telegramUrl": "tg://proxy?server=example.org&port=443&secret=00112233445566778899aabbccddeeff",
+              "server": "example.org",
+              "port": 443,
+              "secret": "00112233445566778899aabbccddeeff"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
