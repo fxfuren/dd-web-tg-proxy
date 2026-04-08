@@ -10,9 +10,21 @@ function App() {
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const title = config?.app.title ?? 'Telegram Proxy'
-  const description =
-    config?.app.description ??
-    'Проверим доступность прокси и поможем выбрать рабочий вариант.'
+  const description = config?.app.description ?? 'Открой окно и подключи рабочий вариант.'
+  const texts = config?.app.texts
+  const heroSteps = texts?.heroSteps ?? [
+    'Открой окно подключения.',
+    'Дождись проверки доступности.',
+    'Выбери вариант и открой Telegram.',
+  ]
+  const connectButtonLabel = texts?.connectButton ?? 'Подключиться'
+  const refreshedPrefix = texts?.refreshedPrefix ?? 'Обновлено'
+  const loadConfigErrorTitle = texts?.loadConfigErrorTitle ?? 'Не удалось загрузить конфиг'
+  const loadConfigErrorDescription =
+    texts?.loadConfigErrorDescription ?? 'Проверь файл `/runtime/app-config.json`.'
+  const emptyGroupsTitle = texts?.emptyGroupsTitle ?? 'Группы пока не настроены'
+  const emptyGroupsDescription =
+    texts?.emptyGroupsDescription ?? 'Добавь их в runtime JSON.'
 
   const bannerTone =
     state === 'error'
@@ -42,11 +54,7 @@ function App() {
             </p>
 
             <ol className="mx-auto mt-4 grid w-full max-w-[32rem] gap-2 rounded-[20px] border border-white/45 bg-white/35 p-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] xl:mx-0 md:mt-[18px] md:gap-2.5 md:rounded-[24px] md:p-3.5">
-              {[
-                'Открой окно подключения.',
-                'Дождись проверки доступности.',
-                'Выбери вариант и открой Telegram.',
-              ].map((step, index) => (
+              {heroSteps.map((step, index) => (
                 <li
                   key={step}
                   className="grid grid-cols-[28px_1fr] items-center gap-2 text-page-strong md:grid-cols-[30px_1fr] md:gap-2.5"
@@ -65,7 +73,7 @@ function App() {
                 className="action-primary mt-4 w-full sm:max-w-80 md:mt-[18px]"
                 onClick={() => setIsModalOpen(true)}
               >
-                Подключиться
+                {connectButtonLabel}
               </button>
             ) : null}
 
@@ -73,32 +81,32 @@ function App() {
               <StatusBanner tone={bannerTone} message={message} />
               {refreshedAt ? (
                 <div className="text-[0.88rem] text-page-subtle">
-                  Обновлено {new Date(refreshedAt).toLocaleTimeString('ru-RU')}
+                  {refreshedPrefix} {new Date(refreshedAt).toLocaleTimeString('ru-RU')}
                 </div>
               ) : null}
             </div>
           </div>
 
           <div className="flex animate-soft-in justify-center [animation-delay:120ms]">
-            <HeroMedia media={config?.app.media} />
+            <HeroMedia media={config?.app.media} texts={texts} />
           </div>
         </section>
 
         {state === 'error' && !config ? (
           <section className="glass-card mt-3 rounded-[24px] px-4 py-5 text-center md:px-5 md:py-6">
             <h2 className="mb-1.5 text-[clamp(1.2rem,4vw,1.8rem)] tracking-[-0.03em]">
-              Не удалось загрузить конфиг
+              {loadConfigErrorTitle}
             </h2>
-            <p className="text-page-muted">Проверь файл `/runtime/app-config.json`.</p>
+            <p className="text-page-muted">{loadConfigErrorDescription}</p>
           </section>
         ) : null}
 
         {config?.groups.length === 0 ? (
           <section className="glass-card mt-3 rounded-[24px] px-4 py-5 text-center md:px-5 md:py-6">
             <h2 className="mb-1.5 text-[clamp(1.2rem,4vw,1.8rem)] tracking-[-0.03em]">
-              Группы пока не настроены
+              {emptyGroupsTitle}
             </h2>
-            <p className="text-page-muted">Добавь их в runtime JSON.</p>
+            <p className="text-page-muted">{emptyGroupsDescription}</p>
           </section>
         ) : null}
       </main>

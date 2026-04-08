@@ -48,11 +48,17 @@ function getProbeTone(state: ProbeState | undefined) {
   return 'success'
 }
 
-function ProbeBadge({ state }: { state: ProbeState | undefined }) {
+function ProbeBadge({
+  state,
+  texts,
+}: {
+  state: ProbeState | undefined
+  texts?: RuntimeConfig['app']['texts']
+}) {
   if (!state || state.status === 'idle') {
     return (
       <span className="pill border border-white/40 bg-white/45 text-page-subtle dark:border-white/10 dark:bg-white/6">
-        Ожидание
+        {texts?.probeIdle ?? 'Ожидание'}
       </span>
     )
   }
@@ -64,7 +70,7 @@ function ProbeBadge({ state }: { state: ProbeState | undefined }) {
           className="h-2 w-2 rounded-full bg-current opacity-70 animate-probe-pulse"
           aria-hidden="true"
         />
-        Проверка
+        {texts?.probeChecking ?? 'Проверка'}
       </span>
     )
   }
@@ -72,14 +78,14 @@ function ProbeBadge({ state }: { state: ProbeState | undefined }) {
   if (state.status === 'error' || !state.result?.isReachable) {
     return (
       <span className="pill bg-[rgba(255,59,48,0.14)] text-[#a4211a] dark:bg-[rgba(255,96,96,0.18)] dark:text-[#ffb0bb]">
-        н/д
+        {texts?.probeUnavailable ?? 'н/д'}
       </span>
     )
   }
 
   return (
     <span className="pill bg-[rgba(52,199,89,0.16)] text-[#12773a] dark:bg-[rgba(47,197,114,0.18)] dark:text-[#8be0ab]">
-      Пинг
+      {texts?.probePingLabel ?? 'Пинг'}
       {typeof state.result.latencyMs === 'number' ? ` ${state.result.latencyMs} мс` : ''}
     </span>
   )
@@ -93,6 +99,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
   const [isClosing, setIsClosing] = useState(false)
 
   const groups = useMemo(() => config.groups, [config.groups])
+  const texts = config.app.texts
 
   useEffect(() => {
     if (isOpen) {
@@ -137,9 +144,9 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
     let isCancelled = false
 
     const checkAllMethods = async () => {
-      const methods = groups.flatMap((group) =>
-        group.items.flatMap((entry) =>
-          entry.methods.map((method) => ({
+      const methods = groups.flatMap(group =>
+        group.items.flatMap(entry =>
+          entry.methods.map(method => ({
             groupId: group.id,
             entryId: entry.id,
             method,
@@ -169,7 +176,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
               return
             }
 
-            setProbeStates((current) => ({
+            setProbeStates(current => ({
               ...current,
               [key]: {
                 status: 'ready',
@@ -181,14 +188,14 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
               return
             }
 
-            setProbeStates((current) => ({
+            setProbeStates(current => ({
               ...current,
               [key]: {
                 status: 'error',
                 message:
                   error instanceof Error
-                    ? `Ошибка проверки: ${error.message}`
-                    : 'Ошибка проверки.',
+                    ? `${texts?.probeFailedHint ?? 'Ошибка проверки'}: ${error.message}`
+                    : (texts?.probeFailedHint ?? 'Ошибка проверки.'),
               },
             }))
           }
@@ -201,7 +208,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
     return () => {
       isCancelled = true
     }
-  }, [groups, shouldRender])
+  }, [groups, shouldRender, texts])
 
   useEffect(() => {
     if (!shouldRender) {
@@ -263,19 +270,28 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
     }
 
     if (probeState?.status === 'error') {
-      return probeState.message ?? 'Проверка не удалась.'
+      return probeState.message ?? (texts?.probeFailedHint ?? 'Проверка не удалась.')
     }
 
     if (probeState?.result?.message) {
       return probeState.result.message
     }
 
-    return 'Ждем завершения проверки сервера.'
+    return texts?.probePendingHint ?? 'Ждем завершения проверки сервера.'
+  }
+
+  const getEntryTitle = (title: string | undefined, index: number) => {
+    const prefix = texts?.entryFallbackTitle ?? 'Набор'
+    return title?.trim() || `${prefix} ${index + 1}`
+  }
+
+  const showGroupMeta = (group: RuntimeConfig['groups'][number]) => {
+    return Boolean(group.title?.trim() || group.description || group.badge)
   }
 
   return (
     <div
-      className="fixed inset-0 z-20 grid items-end justify-items-center px-2 pb-[max(8px,env(safe-area-inset-bottom,0px))] pt-[max(8px,env(safe-area-inset-top,0px))] md:place-items-center md:px-4 md:py-[max(16px,env(safe-area-inset-top,0px))] animate-fade-in"
+      className="fixed inset-0 z-20 grid items-end justify-items-center px-2 pb-[max(8px,env(safe-area-inset-bottom,0px))] pt-[max(8px,env(safe-area-inset-top,0px))] animate-fade-in md:place-items-center md:px-4 md:py-[max(16px,env(safe-area-inset-top,0px))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="connect-modal-title"
@@ -301,20 +317,19 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
           <span className="h-[5px] w-[46px] rounded-full bg-[rgba(116,132,153,0.3)] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] dark:bg-[rgba(177,194,214,0.26)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]" />
         </div>
 
-        <div className="relative z-10 grid grid-cols-[1fr_auto] items-start gap-3 border-b border-white/45 px-4 pb-3 pt-3 md:px-[22px] md:pb-[18px] md:pt-[14px] dark:border-white/10">
+        <div className="relative z-10 grid grid-cols-[1fr_auto] items-start gap-3 border-b border-white/45 px-4 pb-3 pt-3 dark:border-white/10 md:px-[22px] md:pb-[18px] md:pt-[14px]">
           <div>
             <p className="mb-1.5 text-[0.78rem] font-bold uppercase tracking-[0.04em] text-page-subtle">
-              Окно подключения
+              {texts?.modalEyebrow ?? 'Окно подключения'}
             </p>
             <h2
               id="connect-modal-title"
               className="text-[clamp(1.35rem,5vw,2.15rem)] leading-[0.96] tracking-[-0.05em] text-page-strong"
             >
-              Выбери рабочий прокси
+              {texts?.modalTitle ?? 'Выбери рабочий прокси'}
             </h2>
             <p className="mt-1.5 text-[0.94rem] leading-6 text-page-muted">
-              Публичный конфиг не хранит секреты. Все реальные данные берутся только
-              с сервера в момент проверки или подключения.
+              {texts?.modalDescription ?? 'Проверим доступность и откроем выбранный вариант в Telegram.'}
             </p>
           </div>
 
@@ -328,46 +343,32 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
           </button>
         </div>
 
-        <div className="relative z-10 grid grid-cols-3 gap-2 px-3 pb-3 md:gap-2.5 md:px-4 md:pb-[14px]">
-          {[
-            ['Группы', String(groups.length)],
-            ['Проверка', 'Сервер'],
-            ['Секреты', 'Скрыты'],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="overflow-hidden rounded-[18px] border border-white/45 bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(245,249,255,0.56))] px-3 py-[11px] shadow-[inset_0_1px_0_rgba(255,255,255,0.74),0_10px_22px_rgba(103,130,162,0.1)] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(37,50,68,0.72),rgba(24,34,47,0.62))] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_22px_rgba(0,0,0,0.16)]"
-            >
-              <span className="mb-1 block text-[0.72rem] font-bold uppercase tracking-[0.04em] text-page-subtle">
-                {label}
-              </span>
-              <strong className="block text-[0.96rem] text-page-strong">{value}</strong>
-            </div>
-          ))}
-        </div>
-
-        <div className="sheet-scroll relative z-10 grid max-h-[calc(92vh-152px)] gap-3 overflow-auto px-3 pb-3 md:max-h-[calc(88vh-164px)] md:px-4 md:pb-[18px]">
+        <div className="sheet-scroll relative z-10 grid max-h-[calc(92vh-110px)] gap-3 overflow-auto px-3 pb-3 pt-3 md:max-h-[calc(88vh-126px)] md:px-4 md:pb-[18px]">
           {groups.map((group, groupIndex) => (
             <section
               key={group.id}
               style={{ ['--group-index' as string]: groupIndex } as CSSProperties}
               className="grid gap-2.5 animate-item-in [animation-delay:calc(var(--group-index)*70ms)]"
             >
-              <div className="glass-panel flex flex-col gap-3 rounded-[20px] bg-[linear-gradient(180deg,rgba(255,255,255,0.78),rgba(246,250,255,0.64))] p-3.5 md:flex-row md:items-center md:justify-between md:p-4 dark:bg-[linear-gradient(180deg,rgba(35,48,66,0.72),rgba(24,34,47,0.62))]">
-                <div>
-                  <h3 className="tracking-[-0.03em] text-page-strong">{group.title}</h3>
-                  {group.description ? (
-                    <p className="mt-1.5 text-[0.92rem] leading-6 text-page-muted">
-                      {group.description}
-                    </p>
+              {showGroupMeta(group) ? (
+                <div className="glass-panel flex flex-col gap-3 rounded-[20px] bg-[linear-gradient(180deg,rgba(255,255,255,0.78),rgba(246,250,255,0.64))] p-3.5 dark:bg-[linear-gradient(180deg,rgba(35,48,66,0.72),rgba(24,34,47,0.62))] md:flex-row md:items-center md:justify-between md:p-4">
+                  <div>
+                    {group.title?.trim() ? (
+                      <h3 className="tracking-[-0.03em] text-page-strong">{group.title}</h3>
+                    ) : null}
+                    {group.description ? (
+                      <p className="mt-1.5 text-[0.92rem] leading-6 text-page-muted">
+                        {group.description}
+                      </p>
+                    ) : null}
+                  </div>
+                  {group.badge ? (
+                    <span className="pill border border-white/50 bg-[var(--chip-bg)] text-[var(--chip-text)]">
+                      {group.badge}
+                    </span>
                   ) : null}
                 </div>
-                {group.badge ? (
-                  <span className="pill border border-white/50 bg-[var(--chip-bg)] text-[var(--chip-text)]">
-                    {group.badge}
-                  </span>
-                ) : null}
-              </div>
+              ) : null}
 
               <div className="grid gap-2.5">
                 {group.items.map((entry, entryIndex) => (
@@ -377,7 +378,9 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                     className="glass-panel grid gap-2.5 rounded-[20px] bg-[linear-gradient(180deg,rgba(255,255,255,0.8),rgba(247,250,255,0.64))] p-3.5 animate-item-in [animation-delay:calc(var(--entry-index)*80ms)] dark:bg-[linear-gradient(180deg,rgba(30,41,57,0.76),rgba(22,31,43,0.64))]"
                   >
                     <div>
-                      <h4 className="tracking-[-0.03em] text-page-strong">{entry.title}</h4>
+                      <h4 className="tracking-[-0.03em] text-page-strong">
+                        {getEntryTitle(entry.title, entryIndex)}
+                      </h4>
                       {entry.note ? (
                         <p className="mt-1.5 text-[0.92rem] leading-6 text-page-muted">
                           {entry.note}
@@ -411,15 +414,10 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                             className={`grid gap-2.5 rounded-[18px] border p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] transition duration-200 hover:-translate-y-px hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.76),0_16px_28px_rgba(99,128,164,0.1)] animate-item-in [animation-delay:calc(var(--method-index)*70ms)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${rowToneClassName}`}
                           >
                             <div className="grid gap-2.5 md:grid-cols-[1fr_auto] md:items-center">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="pill border border-white/50 bg-[var(--method-chip-bg)] text-[var(--method-chip-text)]">
-                                  {method.label}
-                                </span>
-                                <span className="text-sm font-medium text-page-subtle">
-                                  ID: {method.id}
-                                </span>
-                              </div>
-                              <ProbeBadge state={probeState} />
+                              <span className="pill w-fit border border-white/50 bg-[var(--method-chip-bg)] text-[var(--method-chip-text)]">
+                                {method.label}
+                              </span>
+                              <ProbeBadge state={probeState} texts={texts} />
                             </div>
 
                             <p className="text-[0.9rem] leading-6 text-page-muted">
@@ -433,7 +431,9 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                                 onClick={() => void handleOpen(key, methodRef)}
                                 disabled={openingKey === key}
                               >
-                                {openingKey === key ? 'Открываем...' : 'Подключить'}
+                                {openingKey === key
+                                  ? (texts?.openingLabel ?? 'Открываем...')
+                                  : (texts?.connectLabel ?? 'Подключить')}
                               </button>
 
                               <button
@@ -442,10 +442,10 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                                 onClick={() => void handleCopy(key, methodRef)}
                               >
                                 {copyState === 'done'
-                                  ? 'Скопировано'
+                                  ? (texts?.copiedLabel ?? 'Скопировано')
                                   : copyState === 'error'
-                                    ? 'Ошибка'
-                                    : 'Скопировать линк'}
+                                    ? (texts?.copyErrorLabel ?? 'Ошибка')
+                                    : (texts?.copyLinkLabel ?? 'Скопировать линк')}
                               </button>
                             </div>
                           </div>

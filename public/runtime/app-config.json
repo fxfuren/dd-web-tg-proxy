@@ -1,62 +1,92 @@
 {
-  "version": "2026-04-08-server-store",
-  "updatedAt": "2026-04-08T20:45:00.000Z",
-  "app": {
-    "title": "DenDenVPN",
-    "subtitle": "Прокси для Telegram",
-    "description": "Открой окно, проверь статус и подключи нужный вариант.",
-    "pollingIntervalMs": 30000,
-    "media": {
-      "type": "lottie",
-      "src": "/assets/MottyEmojiAnim_57c16147-no-sub-palette.json",
-      "alt": "Telegram connectivity animation"
-    }
-  },
-  "groups": [
-    {
-      "id": "bs",
-      "title": "При БС",
-      "description": "Прокси для режима белых списков.",
-      "badge": "Основные",
-      "items": [
-        {
-          "id": "bs-main",
-          "title": "Основной набор",
-          "note": "Simple, Secure и TLS.",
-          "methods": [
-            {
-              "id": "bs-main-simple",
-              "label": "Simple"
-            },
-            {
-              "id": "bs-main-secure",
-              "label": "Secure"
-            },
-            {
-              "id": "bs-main-tls",
-              "label": "TLS"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "default",
-      "title": "Обычные",
-      "description": "Прокси без режима БС.",
-      "items": [
-        {
-          "id": "default-sample",
-          "title": "Резерв",
-          "note": "Тестовый набор.",
-          "methods": [
-            {
-              "id": "default-sample-simple",
-              "label": "Simple"
-            }
-          ]
-        }
-      ]
-    }
-  ]
+	"version": "2026-04-08-server-store",
+	"updatedAt": "2026-04-08T21:10:00.000Z",
+	"app": {
+		"title": "DenDenVPN",
+		"subtitle": "Прокси для Telegram",
+		"description": "Бесплатное прокси для Telegram, некоторые работают во время Белых списков. Поддержка и предложения: @DenDenManager",
+		"pollingIntervalMs": 30000,
+		"media": {
+			"type": "lottie",
+			"src": "/assets/MottyEmojiAnim_57c16147-no-sub-palette.json",
+			"alt": "Telegram connectivity animation"
+		},
+		"texts": {
+			"heroSteps": [
+				"Открой окно подключения.",
+				"Дождись проверки доступности.",
+				"Выбери вариант и наслаждайся рабочей телегой :)"
+			],
+			"connectButton": "Подключиться",
+			"refreshedPrefix": "Обновлено",
+			"loadConfigErrorTitle": "Не удалось загрузить конфиг",
+			"loadConfigErrorDescription": "Проверь файл /runtime/app-config.json.",
+			"emptyGroupsTitle": "Группы пока не настроены",
+			"emptyGroupsDescription": "Добавь выих в runtime JSON.",
+			"modalEyebrow": " ",
+			"modalTitle": "Список прокси",
+			"modalDescription": "Выберите из списка прокси которые работают и нажмите кнопку подключения.",
+			"probeIdle": "Ожидание",
+			"probeChecking": "Проверка",
+			"probePingLabel": "Пинг",
+			"probeUnavailable": "н/д",
+			"probePendingHint": "Ждем завершения проверки сервера.",
+			"probeFailedHint": "Ошибка проверки",
+			"entryFallbackTitle": "Набор",
+			"openingLabel": "Открываем...",
+			"connectLabel": "Подключить",
+			"copiedLabel": "Скопировано",
+			"copyErrorLabel": "Ошибка",
+			"copyLinkLabel": "Скопировать линк",
+			"mediaEmpty": "Добавь сюда GIF или Lottie через runtime-конфиг.",
+			"mediaLoadError": "Не удалось загрузить Lottie. Проверь путь и формат JSON.",
+			"mediaLoading": "Загружаем анимацию...",
+			"statusLoading": "Загружаем актуальные параметры подключения...",
+			"statusReady": "Конфигурация актуальна.",
+			"statusUpdated": "Конфигурация обновлена.",
+			"statusEmpty": "В конфиге пока нет групп с прокси.",
+			"statusErrorPrefix": "Не удалось обновить конфиг",
+			"statusErrorFallback": "Не удалось обновить конфиг."
+		}
+	},
+	"groups": [
+		{
+			"id": "bs",
+			"items": [
+				{
+					"id": "bs-main",
+					"title": "Работают во время бс",
+					"methods": [
+						{
+							"id": "bs-main-simple",
+							"label": "Simple"
+						},
+						{
+							"id": "bs-main-secure",
+							"label": "Secure"
+						},
+						{
+							"id": "bs-main-tls",
+							"label": "TLS"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "default",
+			"items": [
+				{
+					"id": "default-sample",
+					"title": "Обычные прокси",
+					"methods": [
+						{
+							"id": "default-sample-simple",
+							"label": "Simple"
+						}
+					]
+				}
+			]
+		}
+	]
 }

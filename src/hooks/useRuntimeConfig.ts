@@ -69,9 +69,9 @@ export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
           message:
             parsedConfig.groups.length > 0
               ? isSameVersion
-                ? 'Конфигурация актуальна.'
-                : 'Конфигурация обновлена.'
-              : 'В конфиге пока нет групп с прокси.',
+                ? (parsedConfig.app.texts?.statusReady ?? 'Конфигурация актуальна.')
+                : (parsedConfig.app.texts?.statusUpdated ?? 'Конфигурация обновлена.')
+              : (parsedConfig.app.texts?.statusEmpty ?? 'В конфиге пока нет групп с прокси.'),
           refreshedAt: new Date().toISOString(),
         })
       } catch (error) {
@@ -79,12 +79,13 @@ export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
           return
         }
 
+        const currentTexts = currentConfigRef.current?.app.texts
         const message =
           error instanceof Error
-            ? `Не удалось обновить конфиг: ${error.message}`
-            : 'Не удалось обновить конфиг.'
+            ? `${currentTexts?.statusErrorPrefix ?? 'Не удалось обновить конфиг'}: ${error.message}`
+            : (currentTexts?.statusErrorFallback ?? 'Не удалось обновить конфиг.')
 
-        setData((previous) => ({
+        setData(previous => ({
           config: previous.config,
           state: previous.config ? 'ready' : 'error',
           message,

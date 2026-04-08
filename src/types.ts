@@ -7,14 +7,14 @@ export type ProxyMethod = {
 
 export type ProxyEntry = {
   id: string
-  title: string
+  title?: string
   note?: string
   methods: ProxyMethod[]
 }
 
 export type ProxyGroup = {
   id: string
-  title: string
+  title?: string
   description?: string
   badge?: string
   items: ProxyEntry[]
@@ -32,6 +32,39 @@ export type RuntimeConfig = {
       type: MediaType
       src: string
       alt: string
+    }
+    texts?: {
+      heroSteps?: string[]
+      connectButton?: string
+      refreshedPrefix?: string
+      loadConfigErrorTitle?: string
+      loadConfigErrorDescription?: string
+      emptyGroupsTitle?: string
+      emptyGroupsDescription?: string
+      modalEyebrow?: string
+      modalTitle?: string
+      modalDescription?: string
+      probeIdle?: string
+      probeChecking?: string
+      probePingLabel?: string
+      probeUnavailable?: string
+      probePendingHint?: string
+      probeFailedHint?: string
+      entryFallbackTitle?: string
+      openingLabel?: string
+      connectLabel?: string
+      copiedLabel?: string
+      copyErrorLabel?: string
+      copyLinkLabel?: string
+      mediaEmpty?: string
+      mediaLoadError?: string
+      mediaLoading?: string
+      statusLoading?: string
+      statusReady?: string
+      statusUpdated?: string
+      statusEmpty?: string
+      statusErrorPrefix?: string
+      statusErrorFallback?: string
     }
   }
   groups: ProxyGroup[]
