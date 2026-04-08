@@ -1,52 +1,62 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Space+Grotesk:wght@500;700&display=swap');
-
 :root {
   color-scheme: light dark;
-  font-family: 'Manrope', sans-serif;
-  line-height: 1.5;
+  font-family:
+    'SF Pro Display',
+    'SF Pro Text',
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  line-height: 1.45;
   font-weight: 400;
-  color: #24415b;
+  color: #243447;
   --bg-page:
-    radial-gradient(circle at top left, rgba(0, 159, 227, 0.14), transparent 34%),
-    radial-gradient(circle at right 20%, rgba(255, 171, 61, 0.14), transparent 30%),
-    linear-gradient(180deg, #eef6ff, #f8fbff 58%, #eef4f9);
-  --text-primary: #24415b;
-  --text-strong: #102235;
-  --text-muted: #486173;
-  --text-subtle: #648094;
-  --surface-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(243, 247, 251, 0.9));
-  --surface-card: rgba(255, 255, 255, 0.88);
-  --surface-soft: rgba(244, 248, 252, 0.85);
-  --border-soft: rgba(16, 34, 53, 0.08);
-  --border-strong: rgba(16, 34, 53, 0.18);
-  --shadow-soft: 0 18px 50px rgba(12, 25, 39, 0.08);
-  --shadow-hover: 0 10px 24px rgba(16, 34, 53, 0.1);
-  --accent-start: #00a6fb;
-  --accent-end: #0066ff;
-  --chip-bg: rgba(0, 91, 150, 0.08);
-  --chip-text: #005b96;
-  --badge-bg: rgba(255, 171, 61, 0.18);
-  --badge-text: #8a5300;
-  --method-chip-bg: rgba(0, 159, 227, 0.1);
-  --method-chip-text: #00567e;
-  --button-bg: #ffffff;
-  --button-ghost-bg: rgba(255, 255, 255, 0.6);
-  --button-border: rgba(16, 34, 53, 0.14);
-  --button-border-strong: rgba(16, 34, 53, 0.26);
-  --state-info-bg: rgba(0, 91, 150, 0.08);
-  --state-info-text: #005b96;
-  --state-success-bg: rgba(32, 171, 87, 0.12);
-  --state-success-text: #146a32;
-  --state-warning-bg: rgba(255, 171, 61, 0.18);
-  --state-warning-text: #8a5300;
-  --state-danger-bg: rgba(220, 53, 69, 0.14);
-  --state-danger-text: #9f1d2b;
-  --ambient-blue: rgba(0, 159, 227, 0.28);
-  --ambient-gold: rgba(255, 171, 61, 0.2);
-  --hero-glow: rgba(0, 166, 251, 0.18);
-  --media-glow: rgba(0, 166, 251, 0.15);
-  background:
-    var(--bg-page);
+    radial-gradient(circle at top left, rgba(119, 196, 255, 0.38), transparent 32%),
+    radial-gradient(circle at top right, rgba(255, 214, 173, 0.34), transparent 28%),
+    radial-gradient(circle at bottom center, rgba(193, 220, 255, 0.32), transparent 40%),
+    linear-gradient(180deg, #edf4ff 0%, #f8fbff 44%, #eef3fb 100%);
+  --text-primary: #32465b;
+  --text-strong: #12243a;
+  --text-muted: #667f96;
+  --text-subtle: #87a0b6;
+  --surface-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.5));
+  --surface-card: linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(248, 251, 255, 0.5));
+  --surface-soft: rgba(255, 255, 255, 0.46);
+  --border-soft: rgba(255, 255, 255, 0.55);
+  --border-strong: rgba(147, 174, 205, 0.34);
+  --shadow-soft:
+    0 24px 80px rgba(113, 145, 181, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --shadow-hover:
+    0 18px 42px rgba(99, 136, 177, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --accent-start: #4fb3ff;
+  --accent-end: #0a84ff;
+  --chip-bg: rgba(255, 255, 255, 0.55);
+  --chip-text: #255d90;
+  --badge-bg: rgba(255, 210, 166, 0.58);
+  --badge-text: #885122;
+  --method-chip-bg: rgba(219, 238, 255, 0.82);
+  --method-chip-text: #195d9c;
+  --button-bg: rgba(255, 255, 255, 0.46);
+  --button-ghost-bg: rgba(255, 255, 255, 0.34);
+  --button-border: rgba(255, 255, 255, 0.72);
+  --button-border-strong: rgba(171, 199, 229, 0.78);
+  --state-info-bg: rgba(221, 238, 255, 0.78);
+  --state-info-text: #21639c;
+  --state-success-bg: rgba(221, 246, 232, 0.84);
+  --state-success-text: #1f7a46;
+  --state-warning-bg: rgba(255, 241, 216, 0.86);
+  --state-warning-text: #9a651f;
+  --state-danger-bg: rgba(255, 228, 231, 0.84);
+  --state-danger-text: #b24152;
+  --ambient-blue: rgba(129, 192, 255, 0.42);
+  --ambient-gold: rgba(255, 219, 167, 0.36);
+  --hero-glow: rgba(106, 176, 255, 0.22);
+  --media-glow: rgba(102, 170, 255, 0.24);
+  background: var(--bg-page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -55,44 +65,49 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    color: #dbe8f2;
+    color: #d7e6f7;
     --bg-page:
-      radial-gradient(circle at top left, rgba(19, 139, 255, 0.18), transparent 32%),
-      radial-gradient(circle at right 25%, rgba(255, 171, 61, 0.12), transparent 28%),
-      linear-gradient(180deg, #08131d, #0a1722 58%, #0d1c29);
-    --text-primary: #c6d8e7;
-    --text-strong: #f2f8fc;
-    --text-muted: #aac0d1;
-    --text-subtle: #8fa8bc;
-    --surface-raised: linear-gradient(180deg, rgba(12, 24, 36, 0.92), rgba(10, 21, 32, 0.88));
-    --surface-card: rgba(11, 24, 36, 0.84);
-    --surface-soft: rgba(16, 31, 46, 0.78);
-    --border-soft: rgba(190, 220, 243, 0.08);
-    --border-strong: rgba(190, 220, 243, 0.18);
-    --shadow-soft: 0 18px 50px rgba(0, 0, 0, 0.28);
-    --shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.28);
-    --chip-bg: rgba(61, 157, 255, 0.12);
-    --chip-text: #7cc0ff;
-    --badge-bg: rgba(255, 171, 61, 0.12);
-    --badge-text: #ffc777;
-    --method-chip-bg: rgba(0, 159, 227, 0.14);
-    --method-chip-text: #6ecfff;
-    --button-bg: rgba(15, 28, 41, 0.92);
-    --button-ghost-bg: rgba(16, 31, 46, 0.78);
-    --button-border: rgba(190, 220, 243, 0.12);
-    --button-border-strong: rgba(190, 220, 243, 0.26);
-    --state-info-bg: rgba(61, 157, 255, 0.14);
-    --state-info-text: #7cc0ff;
-    --state-success-bg: rgba(47, 197, 114, 0.14);
-    --state-success-text: #7adea2;
-    --state-warning-bg: rgba(255, 171, 61, 0.16);
-    --state-warning-text: #ffc777;
-    --state-danger-bg: rgba(255, 96, 96, 0.14);
-    --state-danger-text: #ff9c9c;
-    --ambient-blue: rgba(19, 139, 255, 0.18);
-    --ambient-gold: rgba(255, 171, 61, 0.12);
-    --hero-glow: rgba(0, 166, 251, 0.12);
-    --media-glow: rgba(0, 166, 251, 0.1);
+      radial-gradient(circle at top left, rgba(71, 132, 255, 0.26), transparent 30%),
+      radial-gradient(circle at top right, rgba(255, 186, 112, 0.14), transparent 24%),
+      radial-gradient(circle at bottom center, rgba(86, 113, 152, 0.22), transparent 36%),
+      linear-gradient(180deg, #0b1420 0%, #111827 42%, #0f1826 100%);
+    --text-primary: #bed0e3;
+    --text-strong: #f4f8fd;
+    --text-muted: #9fb3c8;
+    --text-subtle: #8197ad;
+    --surface-raised: linear-gradient(180deg, rgba(25, 35, 50, 0.62), rgba(19, 28, 40, 0.48));
+    --surface-card: linear-gradient(180deg, rgba(26, 36, 51, 0.6), rgba(21, 30, 43, 0.42));
+    --surface-soft: rgba(31, 43, 59, 0.42);
+    --border-soft: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(174, 202, 232, 0.18);
+    --shadow-soft:
+      0 24px 80px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    --shadow-hover:
+      0 18px 42px rgba(0, 0, 0, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --chip-bg: rgba(52, 74, 101, 0.64);
+    --chip-text: #9ed0ff;
+    --badge-bg: rgba(97, 78, 48, 0.54);
+    --badge-text: #ffd49d;
+    --method-chip-bg: rgba(42, 78, 118, 0.66);
+    --method-chip-text: #a8d7ff;
+    --button-bg: rgba(31, 43, 59, 0.52);
+    --button-ghost-bg: rgba(31, 43, 59, 0.36);
+    --button-border: rgba(255, 255, 255, 0.12);
+    --button-border-strong: rgba(182, 208, 235, 0.24);
+    --state-info-bg: rgba(38, 72, 109, 0.66);
+    --state-info-text: #9ed0ff;
+    --state-success-bg: rgba(30, 81, 51, 0.7);
+    --state-success-text: #8be0ab;
+    --state-warning-bg: rgba(100, 73, 35, 0.72);
+    --state-warning-text: #ffd49d;
+    --state-danger-bg: rgba(103, 40, 50, 0.72);
+    --state-danger-text: #ffb0bb;
+    --ambient-blue: rgba(60, 120, 255, 0.22);
+    --ambient-gold: rgba(255, 188, 111, 0.12);
+    --hero-glow: rgba(91, 151, 255, 0.18);
+    --media-glow: rgba(91, 151, 255, 0.18);
   }
 }
 
@@ -103,13 +118,17 @@
 }
 
 html {
+  min-height: 100%;
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   min-width: 320px;
+  min-height: 100%;
   background: var(--bg-page);
+  overflow-x: clip;
 }
 
 body,
@@ -123,12 +142,22 @@ select {
 
 #root {
   min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: clip;
 }
 
 h1,
 h2,
 h3 {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family:
+    'SF Pro Display',
+    'SF Pro Text',
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   color: var(--text-strong);
 }
 
@@ -141,14 +170,15 @@ a {
 }
 
 button:focus-visible,
-a:focus-visible {
-  outline: 3px solid rgba(0, 166, 251, 0.35);
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid rgba(10, 132, 255, 0.28);
   outline-offset: 3px;
 }
 
 code {
-  padding: 0.18rem 0.45rem;
-  border-radius: 0.5rem;
+  padding: 0.16rem 0.42rem;
+  border-radius: 0.6rem;
   background: var(--surface-soft);
   color: var(--text-strong);
 }

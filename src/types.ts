@@ -42,3 +42,11 @@ export type RuntimeConfig = {
 }
 
 export type RemoteState = 'loading' | 'ready' | 'empty' | 'error'
+
+export type ProxyProbeResult = {
+  checkedAt: string
+  isReachable: boolean
+  latencyMs?: number
+  errorCode?: string
+  message?: string
+}
