@@ -5,7 +5,7 @@
 ## Что умеет
 
 - читает публичные группы и методы из `public/runtime/app-config.json`
-- не хранит `server`, `port`, `secret` и `tg://proxy?...` в браузере
+- не хранит реальные proxy-ссылки в браузере
 - проверяет прокси через `/api/probe` только по `groupId/itemId/methodId`
 - отдает ссылку подключения через `/api/connect` только в момент нажатия `Подключить`
 - хранит реальные прокси только на сервере в `server/private/proxies.json`
@@ -62,16 +62,12 @@ npm run dev
 
 ```json
 {
-  "version": "2026-04-08-private-store",
-  "updatedAt": "2026-04-08T20:30:00.000Z",
   "methods": [
     {
       "groupId": "bs",
       "entryId": "bs-main",
       "methodId": "bs-main-simple",
-      "server": "host.example",
-      "port": 443,
-      "secret": "secret"
+      "link": "tg://proxy?server=host.example&port=443&secret=secret"
     }
   ]
 }
@@ -85,6 +81,15 @@ npm run dev
 4. Backend находит реальный прокси в `server/private/proxies.json` и проверяет его.
 5. При нажатии `Подключить` UI вызывает `/api/connect`.
 6. Backend отдает готовые `tg://proxy?...` и `https://t.me/proxy?...`.
+
+Упрощенный формат `server/private/proxies.json`:
+
+- `groupId`
+- `entryId`
+- `methodId`
+- `link`
+
+`version` и `updatedAt` можно не указывать. Если `updatedAt` отсутствует, backend автоматически берет время последнего изменения файла.
 
 ## Как обновлять прокси
 

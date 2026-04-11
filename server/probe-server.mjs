@@ -468,16 +468,19 @@ function validatePrivateStore(store) {
 	}
 
 	for (const method of store.methods) {
-		const isValid =
-			method &&
-			typeof method.groupId === 'string' &&
-			typeof method.entryId === 'string' &&
-			typeof method.methodId === 'string' &&
+		const hasLegacyProxyFields =
 			typeof method.server === 'string' &&
 			Number.isInteger(method.port) &&
 			method.port >= 1 &&
 			method.port <= 65535 &&
 			typeof method.secret === 'string'
+		const hasLinkField = typeof method.link === 'string' && method.link.trim()
+		const isValid =
+			method &&
+			typeof method.groupId === 'string' &&
+			typeof method.entryId === 'string' &&
+			typeof method.methodId === 'string' &&
+			(hasLegacyProxyFields || hasLinkField)
 
 		if (!isValid) {
 			throw new Error('Ошибка сервера.')
@@ -485,6 +488,24 @@ function validatePrivateStore(store) {
 	}
 
 	return store
+}
+
+async function readPrivateStoreMetadata() {
+	const fileStat = await stat(privateStorePath)
+	const store = await readPrivateStore()
+	const updatedAt =
+		typeof store.updatedAt === 'string' && store.updatedAt.trim()
+			? store.updatedAt
+			: new Date(fileStat.mtimeMs).toISOString()
+	const version =
+		typeof store.version === 'string' && store.version.trim()
+			? store.version
+			: null
+
+	return {
+		updatedAt,
+		version,
+	}
 }
 
 async function readPrivateStore() {
@@ -512,6 +533,57 @@ function buildMethodMapKey({ groupId, entryId, methodId }) {
 	return `${groupId}:${entryId}:${methodId}`
 }
 
+function parseTelegramProxyLink(link) {
+	const trimmedLink = typeof link === 'string' ? link.trim() : ''
+
+	if (!trimmedLink) {
+		throw new Error('ÐžÑˆÐ¸Ð±ÐºÐ° Ð¿Ñ€Ð¾ÐºÑÐ¸.')
+	}
+
+	let normalizedLink = trimmedLink
+
+	if (trimmedLink.startsWith('tg://')) {
+		normalizedLink = trimmedLink.replace(/^tg:\/\//, 'https://tg.local/')
+	}
+
+	const url = new URL(normalizedLink)
+	const pathname = url.pathname.replace(/\/+$/, '')
+
+	if (url.protocol !== 'https:' || !['/proxy', '/socks'].includes(pathname)) {
+		throw new Error('ÐžÑˆÐ¸Ð±ÐºÐ° Ð¿Ñ€Ð¾ÐºÑÐ¸.')
+	}
+
+	const server = url.searchParams.get('server')?.trim() ?? ''
+	const portRaw = url.searchParams.get('port')?.trim() ?? ''
+	const secret = url.searchParams.get('secret')?.trim() ?? ''
+	const port = Number.parseInt(portRaw, 10)
+
+	if (!server || !Number.isInteger(port) || port < 1 || port > 65535 || !secret) {
+		throw new Error('ÐžÑˆÐ¸Ð±ÐºÐ° Ð¿Ñ€Ð¾ÐºÑÐ¸.')
+	}
+
+	return {
+		server,
+		port,
+		secret,
+	}
+}
+
+function normalizeProxyMethod(method) {
+	if (typeof method.link === 'string' && method.link.trim()) {
+		return {
+			...method,
+			link: method.link.trim(),
+			...parseTelegramProxyLink(method.link),
+		}
+	}
+
+	return {
+		...method,
+		link: buildTelegramLinks(method).appLink,
+	}
+}
+
 async function getPrivateMethod(methodRef) {
 	const store = await readPrivateStore()
 	const targetKey = buildMethodMapKey(methodRef)
@@ -524,10 +596,22 @@ async function getPrivateMethod(methodRef) {
 		throw new Error('Ошибка сервера.')
 	}
 
-	return method
+	return normalizeProxyMethod(method)
 }
 
 function buildTelegramLinks(method) {
+	if (typeof method.link === 'string' && method.link.trim()) {
+		const appLink = method.link.trim()
+		const webLink = appLink.startsWith('tg://proxy?')
+			? appLink.replace(/^tg:\/\/proxy\?/, 'https://t.me/proxy?')
+			: appLink
+
+		return {
+			appLink,
+			webLink,
+		}
+	}
+
 	const search = new URLSearchParams({
 		server: method.server,
 		port: String(method.port),
@@ -689,6 +773,24 @@ const server = createServer(async (request, response) => {
 		} catch (error) {
 			sendJson(response, 500, {
 				message: error instanceof Error ? error.message : 'Ошибка подключения.',
+			})
+			return
+		}
+	}
+
+	if (request.method === 'GET' && requestUrl.pathname === '/api/status') {
+		try {
+			const privateStore = await readPrivateStoreMetadata()
+
+			sendJson(response, 200, {
+				runtimeUpdatedAt: null,
+				privateUpdatedAt: privateStore.updatedAt,
+				privateVersion: privateStore.version,
+			})
+			return
+		} catch (error) {
+			sendJson(response, 500, {
+				message: error instanceof Error ? error.message : 'Server error.',
 			})
 			return
 		}

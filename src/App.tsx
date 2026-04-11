@@ -5,6 +5,15 @@ import { HeroMedia } from './components/HeroMedia'
 import { StatusBanner } from './components/StatusBanner'
 import { useRuntimeConfig } from './hooks/useRuntimeConfig'
 
+const updatedAtFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZoneName: 'shortOffset',
+})
+
 function App() {
   const { config, state, message, refreshedAt } = useRuntimeConfig()
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -18,7 +27,7 @@ function App() {
     'Выбери вариант и открой Telegram.',
   ]
   const connectButtonLabel = texts?.connectButton ?? 'Подключиться'
-  const refreshedPrefix = texts?.refreshedPrefix ?? 'Обновлено'
+  const refreshedPrefix = texts?.refreshedPrefix ?? 'Конфигурация обновлялась'
   const loadConfigErrorTitle = texts?.loadConfigErrorTitle ?? 'Не удалось загрузить конфиг'
   const loadConfigErrorDescription =
     texts?.loadConfigErrorDescription ?? 'Проверь файл `/runtime/app-config.json`.'
@@ -81,7 +90,7 @@ function App() {
               <StatusBanner tone={bannerTone} message={message} />
               {refreshedAt ? (
                 <div className="text-[0.88rem] text-page-subtle">
-                  {refreshedPrefix} {new Date(refreshedAt).toLocaleTimeString('ru-RU')}
+                  {refreshedPrefix} {updatedAtFormatter.format(new Date(refreshedAt))}
                 </div>
               ) : null}
             </div>

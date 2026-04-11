@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { DEFAULT_CONFIG_URL, DEFAULT_POLLING_INTERVAL_MS } from '../config'
+import { fetchConfigStatusMeta } from '../lib/proxyAccess'
 import { isSameConfigVersion, parseRuntimeConfig } from '../lib/runtimeConfig'
-import type { RemoteState, RuntimeConfig } from '../types'
+import type { ConfigStatusMeta, RemoteState, RuntimeConfig } from '../types'
 
 type RuntimeConfigState = {
   config: RuntimeConfig | null
@@ -21,6 +22,7 @@ const initialState: RuntimeConfigState = {
 export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
   const [data, setData] = useState<RuntimeConfigState>(initialState)
   const currentConfigRef = useRef<RuntimeConfig | null>(null)
+  const currentStatusMetaRef = useRef<ConfigStatusMeta | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -41,12 +43,15 @@ export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
 
     const fetchConfig = async () => {
       try {
-        const response = await fetch(configUrl, {
-          cache: 'no-store',
-          headers: {
-            'cache-control': 'no-cache',
-          },
-        })
+        const [response, statusMeta] = await Promise.all([
+          fetch(configUrl, {
+            cache: 'no-store',
+            headers: {
+              'cache-control': 'no-cache',
+            },
+          }),
+          fetchConfigStatusMeta(),
+        ])
 
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`)
@@ -60,19 +65,24 @@ export function useRuntimeConfig(configUrl = DEFAULT_CONFIG_URL) {
         }
 
         const isSameVersion = isSameConfigVersion(currentConfigRef.current, parsedConfig)
+        const isSamePrivateUpdate =
+          currentStatusMetaRef.current?.privateUpdatedAt === statusMeta.privateUpdatedAt
+        const refreshedAt =
+          statusMeta.privateUpdatedAt ?? statusMeta.runtimeUpdatedAt ?? parsedConfig.updatedAt
 
         currentConfigRef.current = parsedConfig
+        currentStatusMetaRef.current = statusMeta
 
         setData({
           config: parsedConfig,
           state: parsedConfig.groups.length > 0 ? 'ready' : 'empty',
           message:
             parsedConfig.groups.length > 0
-              ? isSameVersion
+              ? isSameVersion && isSamePrivateUpdate
                 ? (parsedConfig.app.texts?.statusReady ?? 'Конфигурация актуальна.')
                 : (parsedConfig.app.texts?.statusUpdated ?? 'Конфигурация обновлена.')
               : (parsedConfig.app.texts?.statusEmpty ?? 'В конфиге пока нет групп с прокси.'),
-          refreshedAt: new Date().toISOString(),
+          refreshedAt,
         })
       } catch (error) {
         if (!isMounted) {

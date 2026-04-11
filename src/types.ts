@@ -90,3 +90,9 @@ export type ProxyConnectResult = {
   appLink: string
   webLink: string
 }
+
+export type ConfigStatusMeta = {
+  runtimeUpdatedAt: string | null
+  privateUpdatedAt: string | null
+  privateVersion: string | null
+}
