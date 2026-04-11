@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { copyText } from '../lib/clipboard'
 import { openTelegramProxy } from '../lib/openTelegram'
@@ -23,6 +23,7 @@ type ConnectModalProps = {
 }
 
 const CLOSE_ANIMATION_MS = 260
+const PROBE_SUCCESS_TTL_MS = 3 * 60 * 1000
 
 function getMethodKey(groupId: string, entryId: string, methodId: string) {
   return `${groupId}:${entryId}:${methodId}`
@@ -97,6 +98,9 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
   const [copyKey, setCopyKey] = useState<string | null>(null)
   const [shouldRender, setShouldRender] = useState(isOpen)
   const [isClosing, setIsClosing] = useState(false)
+  const lastSuccessfulProbeRef = useRef<
+    Record<string, { result: ProxyProbeResult; checkedAtMs: number }>
+  >({})
 
   const groups = useMemo(() => config.groups, [config.groups])
   const texts = config.app.texts
@@ -155,10 +159,23 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
       )
 
       const initialStates = Object.fromEntries(
-        methods.map(({ groupId, entryId, method }) => [
-          getMethodKey(groupId, entryId, method.id),
-          { status: 'checking' as const },
-        ]),
+        methods.map(({ groupId, entryId, method }) => {
+          const key = getMethodKey(groupId, entryId, method.id)
+          const lastSuccessfulProbe = lastSuccessfulProbeRef.current[key]
+          const isFreshSuccess =
+            lastSuccessfulProbe &&
+            Date.now() - lastSuccessfulProbe.checkedAtMs < PROBE_SUCCESS_TTL_MS
+
+          return [
+            key,
+            isFreshSuccess
+              ? ({
+                  status: 'ready',
+                  result: lastSuccessfulProbe.result,
+                } as const)
+              : ({ status: 'checking' } as const),
+          ]
+        }),
       )
 
       setProbeStates(initialStates)
@@ -183,15 +200,28 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                 result,
               },
             }))
+
+            if (result.isReachable) {
+              lastSuccessfulProbeRef.current[key] = {
+                result,
+                checkedAtMs: Date.now(),
+              }
+            }
           } catch (error) {
             if (isCancelled) {
               return
             }
 
+            const lastSuccessfulProbe = lastSuccessfulProbeRef.current[key]
+            const isFreshSuccess =
+              lastSuccessfulProbe &&
+              Date.now() - lastSuccessfulProbe.checkedAtMs < PROBE_SUCCESS_TTL_MS
+
             setProbeStates(current => ({
               ...current,
               [key]: {
-                status: 'error',
+                status: isFreshSuccess ? 'ready' : 'error',
+                result: isFreshSuccess ? lastSuccessfulProbe.result : undefined,
                 message:
                   error instanceof Error
                     ? `${texts?.probeFailedHint ?? 'Ошибка проверки'}: ${error.message}`
@@ -317,7 +347,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
           <span className="h-[5px] w-[46px] rounded-full bg-[rgba(116,132,153,0.3)] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] dark:bg-[rgba(177,194,214,0.26)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]" />
         </div>
 
-        <div className="sticky top-0 z-20 grid grid-cols-[1fr_auto] items-start gap-3 border-b border-white/45 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(246,250,255,0.88))] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top,0px))] backdrop-blur-xl dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(16,24,36,0.96),rgba(12,20,31,0.9))] md:px-[22px] md:pb-[18px] md:pt-[14px]">
+        <div className="sticky top-0 z-20 grid grid-cols-[1fr_auto] items-start gap-3 border-b border-white/35 bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(246,250,255,0.5))] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top,0px))] backdrop-blur-[20px] dark:border-white/8 dark:bg-[linear-gradient(180deg,rgba(19,28,41,0.72),rgba(14,22,34,0.46))] md:px-[22px] md:pb-[18px] md:pt-[14px]">
           <div>
             <p className="mb-1.5 text-[0.78rem] font-bold uppercase tracking-[0.04em] text-page-subtle">
               {texts?.modalEyebrow ?? 'Окно подключения'}
