@@ -549,6 +549,30 @@ function sendJson(response, statusCode, payload, headers = {}) {
 	response.end(JSON.stringify(payload))
 }
 
+function getClientIp(request) {
+	const forwardedFor = request.headers['x-forwarded-for']
+
+	if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
+		return forwardedFor.split(',')[0].trim()
+	}
+
+	return request.socket.remoteAddress ?? '-'
+}
+
+function attachRequestLogger(request, response) {
+	const startedAt = Date.now()
+	const clientIp = getClientIp(request)
+	const method = request.method ?? 'UNKNOWN'
+	const target = request.url ?? '/'
+
+	response.on('finish', () => {
+		const durationMs = Date.now() - startedAt
+		console.log(
+			`[${new Date().toISOString()}] ${clientIp} "${method} ${target}" ${response.statusCode} ${durationMs}ms`,
+		)
+	})
+}
+
 function readRequestBody(request) {
 	return new Promise((resolve, reject) => {
 		let body = ''
@@ -616,6 +640,8 @@ async function serveFile(response, filePath, extraHeaders = {}) {
 }
 
 const server = createServer(async (request, response) => {
+	attachRequestLogger(request, response)
+
 	response.setHeader('access-control-allow-origin', '*')
 	response.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS')
 	response.setHeader('access-control-allow-headers', 'content-type')
@@ -710,4 +736,18 @@ const server = createServer(async (request, response) => {
 	response.end('Not found')
 })
 
-server.listen(port)
+server.on('error', error => {
+	console.error(
+		`[${new Date().toISOString()}] failed to start server on port ${port}`,
+		error,
+	)
+})
+
+server.listen(port, () => {
+	console.log(
+		`[${new Date().toISOString()}] dd-web-tg-proxy listening on 0.0.0.0:${port}`,
+	)
+	console.log(
+		`[${new Date().toISOString()}] staticRoot=${staticRoot || '(disabled)'} runtimeRoot=${runtimeRoot} privateStorePath=${privateStorePath}`,
+	)
+})
