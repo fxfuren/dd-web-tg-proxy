@@ -105,11 +105,10 @@ Backend перечитает файл автоматически при след
 ## Docker
 
 ```bash
-docker network create edge-proxy
 docker compose up -d --build
 ```
 
-Сервис доступен внутри сети `edge-proxy` по имени `dd-web-tg-proxy:8080`. Наружу порт не публикуется.
+Сервис доступен на сервере по `http://127.0.0.1:8080`. Порт привязан только к `localhost`, снаружи он не открыт.
 
 ## Mounted volumes
 

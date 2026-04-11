@@ -5,14 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: dd-web-tg-proxy
     restart: unless-stopped
-    expose:
-      - "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./public/runtime:/app/runtime:ro
       - ./server/private:/app/private:ro
-    networks:
-      - edge-proxy
-
-networks:
-  edge-proxy:
-    external: true
