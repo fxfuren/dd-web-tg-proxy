@@ -18,7 +18,7 @@ const runtimeRoot =
 const probeTimeoutMs = Number(process.env.PROBE_TIMEOUT_MS ?? '5000')
 const privateStorePath =
 	process.env.PROXY_PRIVATE_STORE_PATH ??
-	join(process.cwd(), 'server', 'private', 'proxies.json')
+	join(process.cwd(), 'server', 'proxies.json')
 
 const resPqConstructor = 0x05162463
 const reqPqMultiConstructor = 0xbe7e8ef1
@@ -36,11 +36,6 @@ const mimeTypes = {
 	'.svg': 'image/svg+xml; charset=utf-8',
 	'.txt': 'text/plain; charset=utf-8',
 	'.webp': 'image/webp',
-}
-
-let privateStoreCache = {
-	mtimeMs: 0,
-	data: null,
 }
 
 function sha256(buffer) {
@@ -505,24 +500,8 @@ async function readPrivateStoreMetadata() {
 }
 
 async function readPrivateStore() {
-	const fileStat = await stat(privateStorePath)
-
-	if (
-		privateStoreCache.data &&
-		privateStoreCache.mtimeMs === fileStat.mtimeMs
-	) {
-		return privateStoreCache.data
-	}
-
 	const rawStore = JSON.parse(await readFile(privateStorePath, 'utf8'))
-	const validatedStore = validatePrivateStore(rawStore)
-
-	privateStoreCache = {
-		mtimeMs: fileStat.mtimeMs,
-		data: validatedStore,
-	}
-
-	return validatedStore
+	return validatePrivateStore(rawStore)
 }
 
 function buildMethodMapKey({ groupId, entryId, methodId }) {

@@ -1,0 +1,28 @@
+{
+  "methods": [
+    {
+      "groupId": "bs",
+      "entryId": "bs-main",
+      "methodId": "bs-main-simple",
+      "link": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dcaae509a2455bbfc6165f1708fd5c58"
+    },
+    {
+      "groupId": "bs",
+      "entryId": "bs-main",
+      "methodId": "bs-main-secure",
+      "link": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dddcaae509a2455bbfc6165f1708fd5c58"
+    },
+    {
+      "groupId": "bs",
+      "entryId": "bs-main",
+      "methodId": "bs-main-tls",
+      "link": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=eedcaae509a2455bbfc6165f1708fd5c586d61782e7275"
+    },
+    {
+      "groupId": "default",
+      "entryId": "default-sample",
+      "methodId": "default-sample-simple",
+      "link": "tg://proxy?server=example.org&port=443&secret=00112233445566778899aabbccddeeff"
+    }
+  ]
+}

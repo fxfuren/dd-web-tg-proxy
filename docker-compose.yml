@@ -9,4 +9,4 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./public/runtime:/app/runtime:ro
-      - ./server/private:/app/private:ro
+      - ./server/proxies.json:/app/server/proxies.json:ro

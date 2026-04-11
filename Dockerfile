@@ -13,7 +13,7 @@ WORKDIR /app
 ENV PORT=8080
 ENV STATIC_ROOT=/app/dist
 ENV RUNTIME_ROOT=/app/runtime
-ENV PROXY_PRIVATE_STORE_PATH=/app/private/proxies.json
+ENV PROXY_PRIVATE_STORE_PATH=/app/server/proxies.json
 
 COPY --from=build /app/dist ./dist
 COPY public/runtime ./runtime

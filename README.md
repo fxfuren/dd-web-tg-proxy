@@ -8,7 +8,7 @@
 - не хранит реальные proxy-ссылки в браузере
 - проверяет прокси через `/api/probe` только по `groupId/itemId/methodId`
 - отдает ссылку подключения через `/api/connect` только в момент нажатия `Подключить`
-- хранит реальные прокси только на сервере в `server/private/proxies.json`
+- хранит реальные прокси только на сервере в `server/proxies.json`
 - автоматически подхватывает изменения runtime JSON без пересборки контейнера
 
 ## Локальный запуск
@@ -56,7 +56,7 @@ npm run dev
 
 Реальные прокси лежат только на сервере в обычном JSON:
 
-- `server/private/proxies.json`
+- `server/proxies.json`
 
 Формат:
 
@@ -78,11 +78,11 @@ npm run dev
 1. UI загружает только публичный `app-config.json`.
 2. Пользователь открывает модалку.
 3. UI отправляет `groupId/itemId/methodId` на `/api/probe`.
-4. Backend находит реальный прокси в `server/private/proxies.json` и проверяет его.
+4. Backend находит реальный прокси в `server/proxies.json` и проверяет его.
 5. При нажатии `Подключить` UI вызывает `/api/connect`.
 6. Backend отдает готовые `tg://proxy?...` и `https://t.me/proxy?...`.
 
-Упрощенный формат `server/private/proxies.json`:
+Упрощенный формат `server/proxies.json`:
 
 - `groupId`
 - `entryId`
@@ -102,10 +102,10 @@ npm run dev
 Меняй:
 
 ```bash
-server/private/proxies.json
+server/proxies.json
 ```
 
-Backend перечитает файл автоматически при следующем запросе, если поменялось время изменения файла.
+Backend перечитывает файл автоматически при следующем запросе, без rebuild контейнера и без зависимости от `mtime`.
 
 ## Docker
 
@@ -122,7 +122,7 @@ docker compose up -d --build
 ```yaml
 volumes:
   - ./public/runtime:/app/runtime:ro
-  - ./server/private:/app/private:ro
+  - ./server/proxies.json:/app/server/proxies.json:ro
 ```
 
 Это позволяет менять и публичный config, и серверный store без rebuild образа.
