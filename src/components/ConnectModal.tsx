@@ -291,7 +291,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-20 grid items-end justify-items-center px-2 pb-[max(8px,env(safe-area-inset-bottom,0px))] pt-[max(8px,env(safe-area-inset-top,0px))] animate-fade-in md:place-items-center md:px-4 md:py-[max(16px,env(safe-area-inset-top,0px))]"
+      className="fixed inset-0 z-20 grid items-end justify-items-center overflow-hidden px-2 pb-[max(8px,env(safe-area-inset-bottom,0px))] pt-[max(8px,env(safe-area-inset-top,0px))] animate-fade-in md:place-items-center md:px-4 md:py-[max(16px,env(safe-area-inset-top,0px))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="connect-modal-title"
@@ -304,7 +304,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
       />
 
       <div
-        className={`glass-panel sheet-scroll relative z-10 max-h-[min(92vh,920px)] w-full max-w-[820px] origin-bottom overflow-hidden rounded-[30px] border border-white/50 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(246,250,255,0.78))] shadow-[0_34px_90px_rgba(22,34,52,0.22),inset_0_1px_0_rgba(255,255,255,0.88)] dark:border-white/12 dark:bg-[linear-gradient(180deg,rgba(16,24,36,0.9),rgba(12,20,31,0.82))] dark:shadow-[0_34px_90px_rgba(0,0,0,0.44),inset_0_1px_0_rgba(255,255,255,0.08)] ${
+        className={`glass-panel sheet-scroll relative z-10 flex max-h-[calc(100svh-max(16px,env(safe-area-inset-top,0px))-max(16px,env(safe-area-inset-bottom,0px)))] w-full max-w-[820px] origin-bottom flex-col overflow-hidden rounded-[24px_24px_0_0] border border-white/50 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(246,250,255,0.78))] shadow-[0_34px_90px_rgba(22,34,52,0.22),inset_0_1px_0_rgba(255,255,255,0.88)] dark:border-white/12 dark:bg-[linear-gradient(180deg,rgba(16,24,36,0.9),rgba(12,20,31,0.82))] dark:shadow-[0_34px_90px_rgba(0,0,0,0.44),inset_0_1px_0_rgba(255,255,255,0.08)] md:max-h-[min(92vh,920px)] md:rounded-[30px] ${
           isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
         }`}
       >
@@ -317,7 +317,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
           <span className="h-[5px] w-[46px] rounded-full bg-[rgba(116,132,153,0.3)] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] dark:bg-[rgba(177,194,214,0.26)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]" />
         </div>
 
-        <div className="relative z-10 grid grid-cols-[1fr_auto] items-start gap-3 border-b border-white/45 px-4 pb-3 pt-3 dark:border-white/10 md:px-[22px] md:pb-[18px] md:pt-[14px]">
+        <div className="sticky top-0 z-20 grid grid-cols-[1fr_auto] items-start gap-3 border-b border-white/45 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(246,250,255,0.88))] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top,0px))] backdrop-blur-xl dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(16,24,36,0.96),rgba(12,20,31,0.9))] md:px-[22px] md:pb-[18px] md:pt-[14px]">
           <div>
             <p className="mb-1.5 text-[0.78rem] font-bold uppercase tracking-[0.04em] text-page-subtle">
               {texts?.modalEyebrow ?? 'Окно подключения'}
@@ -343,7 +343,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
           </button>
         </div>
 
-        <div className="sheet-scroll relative z-10 grid max-h-[calc(92vh-110px)] gap-3 overflow-auto px-3 pb-3 pt-3 md:max-h-[calc(88vh-126px)] md:px-4 md:pb-[18px]">
+        <div className="sheet-scroll relative z-10 min-h-0 flex-1 overflow-auto px-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] pt-3 md:px-4 md:pb-[18px]">
           {groups.map((group, groupIndex) => (
             <section
               key={group.id}

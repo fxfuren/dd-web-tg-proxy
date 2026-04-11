@@ -15,7 +15,11 @@ const port = Number(process.env.PORT ?? '8787')
 const staticRoot = process.env.STATIC_ROOT ?? ''
 const runtimeRoot =
 	process.env.RUNTIME_ROOT ?? join(process.cwd(), 'public', 'runtime')
-const probeTimeoutMs = Number(process.env.PROBE_TIMEOUT_MS ?? '5000')
+const probeTimeoutMs = Number(process.env.PROBE_TIMEOUT_MS ?? '8000')
+const probeRetryCount = Math.max(
+	1,
+	Number(process.env.PROBE_RETRY_COUNT ?? '2'),
+)
 const privateStorePath =
 	process.env.PROXY_PRIVATE_STORE_PATH ??
 	join(process.cwd(), 'server', 'proxies.json')
@@ -269,6 +273,12 @@ function mapSocketError(code) {
 	}
 }
 
+function sleep(ms) {
+	return new Promise(resolve => {
+		setTimeout(resolve, ms)
+	})
+}
+
 function probeMtprotoViaDc({
 	server,
 	port: targetPort,
@@ -423,28 +433,57 @@ async function probeMtprotoProxy({ server, port: targetPort, secretHex }) {
 	const parsedSecret = parseProxySecret(secretHex)
 
 	if (parsedSecret.kind === 'fake_tls') {
-		return probeTlsProxy({
-			server,
-			port: targetPort,
-			domain: parsedSecret.domain,
-		})
+		let lastFailure = null
+
+		for (let attempt = 0; attempt < probeRetryCount; attempt += 1) {
+			const result = await probeTlsProxy({
+				server,
+				port: targetPort,
+				domain: parsedSecret.domain,
+			})
+
+			if (result.isReachable) {
+				return result
+			}
+
+			lastFailure = result
+
+			if (attempt < probeRetryCount - 1) {
+				await sleep(250)
+			}
+		}
+
+		return (
+			lastFailure ?? {
+				checkedAt: new Date().toISOString(),
+				isReachable: false,
+				errorCode: 'NO_RESPONSE',
+				message: 'ÐÐµ Ñ€Ð°Ð±Ð¾Ñ‚Ð°ÐµÑ‚',
+			}
+		)
 	}
 
 	let lastFailure = null
 
-	for (const dcId of fallbackDcIds) {
-		const result = await probeMtprotoViaDc({
-			server,
-			port: targetPort,
-			secret: parsedSecret.secret,
-			dcId,
-		})
+	for (let attempt = 0; attempt < probeRetryCount; attempt += 1) {
+		for (const dcId of fallbackDcIds) {
+			const result = await probeMtprotoViaDc({
+				server,
+				port: targetPort,
+				secret: parsedSecret.secret,
+				dcId,
+			})
 
-		if (result.isReachable) {
-			return result
+			if (result.isReachable) {
+				return result
+			}
+
+			lastFailure = result
 		}
 
-		lastFailure = result
+		if (attempt < probeRetryCount - 1) {
+			await sleep(250)
+		}
 	}
 
 	return (
