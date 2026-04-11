@@ -493,17 +493,13 @@ function validatePrivateStore(store) {
 async function readPrivateStoreMetadata() {
 	const fileStat = await stat(privateStorePath)
 	const store = await readPrivateStore()
-	const updatedAt =
-		typeof store.updatedAt === 'string' && store.updatedAt.trim()
-			? store.updatedAt
-			: new Date(fileStat.mtimeMs).toISOString()
 	const version =
 		typeof store.version === 'string' && store.version.trim()
 			? store.version
 			: null
 
 	return {
-		updatedAt,
+		updatedAt: new Date(fileStat.mtimeMs).toISOString(),
 		version,
 	}
 }

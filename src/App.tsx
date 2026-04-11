@@ -43,6 +43,7 @@ function App() {
         : state === 'ready'
           ? 'success'
           : 'info'
+  const showStatusBanner = state !== 'ready'
 
   return (
     <div className="relative min-h-screen min-h-svh overflow-x-clip text-page-text transition-colors duration-300">
@@ -87,7 +88,7 @@ function App() {
             ) : null}
 
             <div className="mt-4 grid justify-items-center gap-2 xl:justify-items-start">
-              <StatusBanner tone={bannerTone} message={message} />
+              {showStatusBanner ? <StatusBanner tone={bannerTone} message={message} /> : null}
               {refreshedAt ? (
                 <div className="text-[0.88rem] text-page-subtle">
                   {refreshedPrefix} {updatedAtFormatter.format(new Date(refreshedAt))}
