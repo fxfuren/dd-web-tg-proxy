@@ -24,6 +24,57 @@ const privateStorePath =
 	process.env.PROXY_PRIVATE_STORE_PATH ??
 	join(process.cwd(), 'server', 'proxies.json')
 const publicConfigPath = join(runtimeRoot, 'app-config.json')
+const defaultPublicRuntimeConfig = {
+	version: 'runtime-generated',
+	updatedAt: '2026-04-12T00:00:00.000Z',
+	app: {
+		title: 'DenDenVPN',
+		subtitle: 'Прокси для Telegram',
+		description:
+			'Бесплатное прокси для Telegram. Поддержка и предложения: @DenDenManager',
+		pollingIntervalMs: 30000,
+		texts: {
+			heroSteps: [
+				'Открой окно подключения.',
+				'Дождись проверки доступности.',
+				'Выбери рабочий прокси и подключись.',
+			],
+			connectButton: 'Подключиться',
+			refreshedPrefix: 'Обновлено',
+			loadConfigErrorTitle: 'Не удалось загрузить конфиг',
+			loadConfigErrorDescription: 'Проверь файл /runtime/app-config.json.',
+			emptyGroupsTitle: 'Группы пока не настроены',
+			emptyGroupsDescription: 'Добавь прокси в server/proxies.json.',
+			modalEyebrow: ' ',
+			modalTitle: 'Список прокси',
+			modalDescription:
+				'Выберите из списка рабочий прокси и нажмите кнопку подключения.',
+			probeIdle: 'Ожидание',
+			probeChecking: 'Проверка',
+			probePingLabel: 'Пинг',
+			probeUnavailable: 'н/д',
+			probePendingHint: 'Ждем завершения проверки сервера.',
+			probeFailedHint: 'Ошибка проверки',
+			entryFallbackTitle: 'Набор',
+			openingLabel: 'Открываем...',
+			connectLabel: 'Подключить',
+			copiedLabel: 'Скопировано',
+			copyErrorLabel: 'Ошибка',
+			copyLinkLabel: 'Скопировать линк',
+			mediaEmpty: 'Добавь сюда GIF или Lottie через runtime-конфиг.',
+			mediaLoadError:
+				'Не удалось загрузить Lottie. Проверь путь и формат JSON.',
+			mediaLoading: 'Загружаем анимацию...',
+			statusLoading: 'Загружаем актуальные параметры подключения...',
+			statusReady: 'Конфигурация актуальна.',
+			statusUpdated: 'Конфигурация обновлена.',
+			statusEmpty: 'В конфиге пока нет групп с прокси.',
+			statusErrorPrefix: 'Не удалось обновить конфиг',
+			statusErrorFallback: 'Не удалось обновить конфиг.',
+		},
+	},
+	groups: [],
+}
 
 const resPqConstructor = 0x05162463
 const reqPqMultiConstructor = 0xbe7e8ef1
@@ -712,13 +763,28 @@ function buildRuntimeGroups(methods) {
 }
 
 async function readPublicRuntimeConfig() {
-	const config = JSON.parse(await readFile(publicConfigPath, 'utf8'))
+	try {
+		const config = JSON.parse(await readFile(publicConfigPath, 'utf8'))
 
-	if (!config || typeof config !== 'object' || !config.app) {
-		throw new Error('ÐžÑˆÐ¸Ð±ÐºÐ° runtime-ÐºÐ¾Ð½Ñ„Ð¸Ð³Ð°.')
+		if (!config || typeof config !== 'object' || !config.app) {
+			return defaultPublicRuntimeConfig
+		}
+
+		return {
+			...defaultPublicRuntimeConfig,
+			...config,
+			app: {
+				...defaultPublicRuntimeConfig.app,
+				...config.app,
+				texts: {
+					...defaultPublicRuntimeConfig.app.texts,
+					...(config.app?.texts ?? {}),
+				},
+			},
+		}
+	} catch {
+		return defaultPublicRuntimeConfig
 	}
-
-	return config
 }
 
 async function buildPublicRuntimeConfig() {
