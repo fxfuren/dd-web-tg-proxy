@@ -602,7 +602,7 @@ function normalizeStoreMethod(method, index) {
 	const entryTitle =
 		typeof method.entryTitle === 'string' && method.entryTitle.trim()
 			? method.entryTitle.trim()
-			: undefined
+			: groupTitle
 	const methodId =
 		typeof method.methodId === 'string' && method.methodId.trim()
 			? method.methodId.trim()
@@ -730,16 +730,10 @@ function buildRuntimeGroups(methods) {
 		if (!groups.has(method.groupId)) {
 			groups.set(method.groupId, {
 				id: method.groupId,
-				title: method.groupTitle,
 				items: new Map(),
 			})
 		}
-
 		const group = groups.get(method.groupId)
-
-		if (!group.title && method.groupTitle) {
-			group.title = method.groupTitle
-		}
 
 		if (!group.items.has(method.entryId)) {
 			group.items.set(method.entryId, {
@@ -757,7 +751,6 @@ function buildRuntimeGroups(methods) {
 
 	return Array.from(groups.values()).map(group => ({
 		id: group.id,
-		...(group.title ? { title: group.title } : {}),
 		items: Array.from(group.items.values()),
 	}))
 }

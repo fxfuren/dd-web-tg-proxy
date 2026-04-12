@@ -92,6 +92,14 @@ function ProbeBadge({
   )
 }
 
+function shouldShowMethodLabel(method: ProxyMethod, methodCount: number) {
+  if (methodCount > 1) {
+    return true
+  }
+
+  return method.label.trim().toLowerCase() !== 'подключить'
+}
+
 export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
   const [probeStates, setProbeStates] = useState<Record<string, ProbeState>>({})
   const [openingKey, setOpeningKey] = useState<string | null>(null)
@@ -423,6 +431,10 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                         const key = getMethodKey(group.id, entry.id, method.id)
                         const methodRef = createMethodRef(group.id, entry.id, method.id)
                         const probeState = probeStates[key]
+                        const showMethodLabel = shouldShowMethodLabel(
+                          method,
+                          entry.methods.length,
+                        )
                         const copyState =
                           copyKey === key
                             ? 'done'
@@ -444,9 +456,13 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                             className={`grid gap-2.5 rounded-[18px] border p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] transition duration-200 hover:-translate-y-px hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.76),0_16px_28px_rgba(99,128,164,0.1)] animate-item-in [animation-delay:calc(var(--method-index)*70ms)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${rowToneClassName}`}
                           >
                             <div className="grid gap-2.5 md:grid-cols-[1fr_auto] md:items-center">
-                              <span className="pill w-fit border border-white/50 bg-[var(--method-chip-bg)] text-[var(--method-chip-text)]">
-                                {method.label}
-                              </span>
+                              {showMethodLabel ? (
+                                <span className="pill w-fit border border-white/50 bg-[var(--method-chip-bg)] text-[var(--method-chip-text)]">
+                                  {method.label}
+                                </span>
+                              ) : (
+                                <span />
+                              )}
                               <ProbeBadge state={probeState} texts={texts} />
                             </div>
 
