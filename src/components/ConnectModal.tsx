@@ -463,7 +463,7 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
                                 <ProbeBadge state={probeState} texts={texts} />
                               </div>
                             ) : (
-                              <div className="flex justify-end md:absolute md:right-3 md:top-3 md:z-10">
+                              <div className="absolute right-3 top-3 z-10">
                                 <ProbeBadge state={probeState} texts={texts} />
                               </div>
                             )}
