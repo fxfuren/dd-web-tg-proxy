@@ -1,28 +1,14 @@
 {
-  "methods": [
-    {
-      "groupId": "bs",
-      "entryId": "bs-main",
-      "methodId": "bs-main-simple",
-      "link": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dcaae509a2455bbfc6165f1708fd5c58"
-    },
-    {
-      "groupId": "bs",
-      "entryId": "bs-main",
-      "methodId": "bs-main-secure",
-      "link": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=dddcaae509a2455bbfc6165f1708fd5c58"
-    },
-    {
-      "groupId": "bs",
-      "entryId": "bs-main",
-      "methodId": "bs-main-tls",
-      "link": "tg://proxy?server=max.ru.rightarion.ru&port=443&secret=eedcaae509a2455bbfc6165f1708fd5c586d61782e7275"
-    },
-    {
-      "groupId": "default",
-      "entryId": "default-sample",
-      "methodId": "default-sample-simple",
-      "link": "tg://proxy?server=example.org&port=443&secret=00112233445566778899aabbccddeeff"
-    }
-  ]
+	"methods": [
+		{
+			"groupId": "default",
+			"groupTitle": "Обычные прокси",
+			"link": "tg://proxy?server=max.ru.freetelega.ru&port=8443&secret=eeab75e7b58a22536915065f4d350a89826765322e64656e64656e782e636c6f7564"
+		},
+		{
+			"groupId": "default",
+			"groupTitle": "Резервный прокси",
+			"link": "tg://proxy?server=tg-mt.dendenx.cloud&port=443&secret=ee437b3f7f34c3feb667946e2fdfc7b7896765312e64656e64656e782e636c6f7564"
+		}
+	]
 }

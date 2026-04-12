@@ -23,6 +23,7 @@ const probeRetryCount = Math.max(
 const privateStorePath =
 	process.env.PROXY_PRIVATE_STORE_PATH ??
 	join(process.cwd(), 'server', 'proxies.json')
+const publicConfigPath = join(runtimeRoot, 'app-config.json')
 
 const resPqConstructor = 0x05162463
 const reqPqMultiConstructor = 0xbe7e8ef1
@@ -512,8 +513,7 @@ function validatePrivateStore(store) {
 		const isValid =
 			method &&
 			typeof method.groupId === 'string' &&
-			typeof method.entryId === 'string' &&
-			typeof method.methodId === 'string' &&
+			method.groupId.trim() &&
 			(hasLegacyProxyFields || hasLinkField)
 
 		if (!isValid) {
@@ -524,23 +524,82 @@ function validatePrivateStore(store) {
 	return store
 }
 
+function toSlugPart(value, fallback) {
+	if (typeof value !== 'string') {
+		return fallback
+	}
+
+	const normalized = value
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+
+	return normalized || fallback
+}
+
+function normalizeStoreMethod(method, index) {
+	const groupId = method.groupId.trim()
+	const groupTitle =
+		typeof method.groupTitle === 'string' && method.groupTitle.trim()
+			? method.groupTitle.trim()
+			: undefined
+	const entryId =
+		typeof method.entryId === 'string' && method.entryId.trim()
+			? method.entryId.trim()
+			: `${groupId}-${toSlugPart(method.entryTitle ?? `proxy-${index + 1}`, `proxy-${index + 1}`)}`
+	const entryTitle =
+		typeof method.entryTitle === 'string' && method.entryTitle.trim()
+			? method.entryTitle.trim()
+			: undefined
+	const methodId =
+		typeof method.methodId === 'string' && method.methodId.trim()
+			? method.methodId.trim()
+			: `${entryId}-default`
+	const methodLabel =
+		typeof method.methodLabel === 'string' && method.methodLabel.trim()
+			? method.methodLabel.trim()
+			: 'Подключить'
+
+	return {
+		...method,
+		groupId,
+		groupTitle,
+		entryId,
+		entryTitle,
+		methodId,
+		methodLabel,
+	}
+}
+
 async function readPrivateStoreMetadata() {
-	const fileStat = await stat(privateStorePath)
-	const store = await readPrivateStore()
+	const [privateFileStat, runtimeFileStat, store] = await Promise.all([
+		stat(privateStorePath),
+		stat(publicConfigPath).catch(() => null),
+		readPrivateStore(),
+	])
 	const version =
 		typeof store.version === 'string' && store.version.trim()
 			? store.version
 			: null
 
 	return {
-		updatedAt: new Date(fileStat.mtimeMs).toISOString(),
+		runtimeUpdatedAt: runtimeFileStat
+			? new Date(runtimeFileStat.mtimeMs).toISOString()
+			: null,
+		updatedAt: new Date(privateFileStat.mtimeMs).toISOString(),
 		version,
 	}
 }
 
 async function readPrivateStore() {
 	const rawStore = JSON.parse(await readFile(privateStorePath, 'utf8'))
-	return validatePrivateStore(rawStore)
+	const store = validatePrivateStore(rawStore)
+
+	return {
+		...store,
+		methods: store.methods.map(normalizeStoreMethod),
+	}
 }
 
 function buildMethodMapKey({ groupId, entryId, methodId }) {
@@ -611,6 +670,78 @@ async function getPrivateMethod(methodRef) {
 	}
 
 	return normalizeProxyMethod(method)
+}
+
+function buildRuntimeGroups(methods) {
+	const groups = new Map()
+
+	for (const method of methods) {
+		if (!groups.has(method.groupId)) {
+			groups.set(method.groupId, {
+				id: method.groupId,
+				title: method.groupTitle,
+				items: new Map(),
+			})
+		}
+
+		const group = groups.get(method.groupId)
+
+		if (!group.title && method.groupTitle) {
+			group.title = method.groupTitle
+		}
+
+		if (!group.items.has(method.entryId)) {
+			group.items.set(method.entryId, {
+				id: method.entryId,
+				title: method.entryTitle ?? `Прокси ${group.items.size + 1}`,
+				methods: [],
+			})
+		}
+
+		group.items.get(method.entryId).methods.push({
+			id: method.methodId,
+			label: method.methodLabel,
+		})
+	}
+
+	return Array.from(groups.values()).map(group => ({
+		id: group.id,
+		...(group.title ? { title: group.title } : {}),
+		items: Array.from(group.items.values()),
+	}))
+}
+
+async function readPublicRuntimeConfig() {
+	const config = JSON.parse(await readFile(publicConfigPath, 'utf8'))
+
+	if (!config || typeof config !== 'object' || !config.app) {
+		throw new Error('ÐžÑˆÐ¸Ð±ÐºÐ° runtime-ÐºÐ¾Ð½Ñ„Ð¸Ð³Ð°.')
+	}
+
+	return config
+}
+
+async function buildPublicRuntimeConfig() {
+	const [publicConfig, privateStore, privateMetadata] = await Promise.all([
+		readPublicRuntimeConfig(),
+		readPrivateStore(),
+		readPrivateStoreMetadata(),
+	])
+
+	return {
+		...publicConfig,
+		version:
+			privateStore.version ??
+			(typeof publicConfig.version === 'string' && publicConfig.version.trim()
+				? publicConfig.version
+				: 'runtime-generated'),
+		updatedAt:
+			privateMetadata.updatedAt ??
+			(typeof publicConfig.updatedAt === 'string'
+				? publicConfig.updatedAt
+				: new Date().toISOString()),
+		groups: buildRuntimeGroups(privateStore.methods),
+	}
 }
 
 function buildTelegramLinks(method) {
@@ -797,7 +928,7 @@ const server = createServer(async (request, response) => {
 			const privateStore = await readPrivateStoreMetadata()
 
 			sendJson(response, 200, {
-				runtimeUpdatedAt: null,
+				runtimeUpdatedAt: privateStore.runtimeUpdatedAt,
 				privateUpdatedAt: privateStore.updatedAt,
 				privateVersion: privateStore.version,
 			})
@@ -811,6 +942,21 @@ const server = createServer(async (request, response) => {
 	}
 
 	if (request.method === 'GET' && requestUrl.pathname.startsWith('/runtime/')) {
+		if (requestUrl.pathname === '/runtime/app-config.json') {
+			try {
+				sendJson(response, 200, await buildPublicRuntimeConfig())
+				return
+			} catch (error) {
+				sendJson(response, 500, {
+					message:
+						error instanceof Error
+							? error.message
+							: 'ÐžÑˆÐ¸Ð±ÐºÐ° runtime-ÐºÐ¾Ð½Ñ„Ð¸Ð³Ð°.',
+				})
+				return
+			}
+		}
+
 		const filePath = getSafePath(
 			runtimeRoot,
 			requestUrl.pathname.replace('/runtime/', ''),

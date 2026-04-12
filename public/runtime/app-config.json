@@ -1,10 +1,10 @@
 {
-	"version": "2026-04-08-server-store",
-	"updatedAt": "2026-04-08T21:10:00.000Z",
+	"version": "2026-04-12-runtime-template",
+	"updatedAt": "2026-04-12T00:00:00.000Z",
 	"app": {
 		"title": "DenDenVPN",
 		"subtitle": "Прокси для Telegram",
-		"description": "Бесплатное прокси для Telegram, некоторые работают во время Белых списков. Поддержка и предложения: @DenDenManager",
+		"description": "Бесплатное прокси для Telegram. Поддержка и предложения: @DenDenManager",
 		"pollingIntervalMs": 30000,
 		"media": {
 			"type": "lottie",
@@ -15,17 +15,17 @@
 			"heroSteps": [
 				"Открой окно подключения.",
 				"Дождись проверки доступности.",
-				"Выбери вариант и наслаждайся рабочей телегой :)"
+				"Выбери рабочий прокси и подключись."
 			],
 			"connectButton": "Подключиться",
 			"refreshedPrefix": "Обновлено",
 			"loadConfigErrorTitle": "Не удалось загрузить конфиг",
 			"loadConfigErrorDescription": "Проверь файл /runtime/app-config.json.",
 			"emptyGroupsTitle": "Группы пока не настроены",
-			"emptyGroupsDescription": "Добавь выих в runtime JSON.",
+			"emptyGroupsDescription": "Добавь прокси в server/proxies.json.",
 			"modalEyebrow": " ",
 			"modalTitle": "Список прокси",
-			"modalDescription": "Выберите из списка прокси которые работают и нажмите кнопку подключения.",
+			"modalDescription": "Выберите из списка рабочий прокси и нажмите кнопку подключения.",
 			"probeIdle": "Ожидание",
 			"probeChecking": "Проверка",
 			"probePingLabel": "Пинг",
@@ -49,44 +49,5 @@
 			"statusErrorFallback": "Не удалось обновить конфиг."
 		}
 	},
-	"groups": [
-		{
-			"id": "bs",
-			"items": [
-				{
-					"id": "bs-main",
-					"title": "Работают во время бс",
-					"methods": [
-						{
-							"id": "bs-main-simple",
-							"label": "Simple"
-						},
-						{
-							"id": "bs-main-secure",
-							"label": "Secure"
-						},
-						{
-							"id": "bs-main-tls",
-							"label": "TLS"
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "default",
-			"items": [
-				{
-					"id": "default-sample",
-					"title": "Обычные прокси",
-					"methods": [
-						{
-							"id": "default-sample-simple",
-							"label": "Simple"
-						}
-					]
-				}
-			]
-		}
-	]
+	"groups": []
 }
