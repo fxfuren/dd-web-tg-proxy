@@ -24,6 +24,7 @@ type ConnectModalProps = {
 
 const CLOSE_ANIMATION_MS = 260
 const PROBE_SUCCESS_TTL_MS = 3 * 60 * 1000
+const AUTO_PROBE_DELAY_MS = 900
 
 function getMethodKey(groupId: string, entryId: string, methodId: string) {
   return `${groupId}:${entryId}:${methodId}`
@@ -155,6 +156,11 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
 
     let isCancelled = false
 
+    const waitBetweenProbes = () =>
+      new Promise<void>(resolve => {
+        window.setTimeout(resolve, AUTO_PROBE_DELAY_MS)
+      })
+
     const checkAllMethods = async () => {
       const methods = groups.flatMap(group =>
         group.items.flatMap(entry =>
@@ -188,57 +194,69 @@ export function ConnectModal({ config, isOpen, onClose }: ConnectModalProps) {
 
       setProbeStates(initialStates)
 
-      await Promise.allSettled(
-        methods.map(async ({ groupId, entryId, method }) => {
-          const key = getMethodKey(groupId, entryId, method.id)
+      const methodsToProbe = methods.filter(({ groupId, entryId, method }) => {
+        const key = getMethodKey(groupId, entryId, method.id)
+        const lastSuccessfulProbe = lastSuccessfulProbeRef.current[key]
 
-          try {
-            const result = await probeProxyMethod(
-              createMethodRef(groupId, entryId, method.id),
-            )
+        return !(
+          lastSuccessfulProbe &&
+          Date.now() - lastSuccessfulProbe.checkedAtMs < PROBE_SUCCESS_TTL_MS
+        )
+      })
 
-            if (isCancelled) {
-              return
-            }
+      for (const [index, { groupId, entryId, method }] of methodsToProbe.entries()) {
+        const key = getMethodKey(groupId, entryId, method.id)
 
-            setProbeStates(current => ({
-              ...current,
-              [key]: {
-                status: 'ready',
-                result,
-              },
-            }))
+        try {
+          const result = await probeProxyMethod(
+            createMethodRef(groupId, entryId, method.id),
+          )
 
-            if (result.isReachable) {
-              lastSuccessfulProbeRef.current[key] = {
-                result,
-                checkedAtMs: Date.now(),
-              }
-            }
-          } catch (error) {
-            if (isCancelled) {
-              return
-            }
-
-            const lastSuccessfulProbe = lastSuccessfulProbeRef.current[key]
-            const isFreshSuccess =
-              lastSuccessfulProbe &&
-              Date.now() - lastSuccessfulProbe.checkedAtMs < PROBE_SUCCESS_TTL_MS
-
-            setProbeStates(current => ({
-              ...current,
-              [key]: {
-                status: isFreshSuccess ? 'ready' : 'error',
-                result: isFreshSuccess ? lastSuccessfulProbe.result : undefined,
-                message:
-                  error instanceof Error
-                    ? `${texts?.probeFailedHint ?? 'Ошибка проверки'}: ${error.message}`
-                    : (texts?.probeFailedHint ?? 'Ошибка проверки.'),
-              },
-            }))
+          if (isCancelled) {
+            return
           }
-        }),
-      )
+
+          setProbeStates(current => ({
+            ...current,
+            [key]: {
+              status: 'ready',
+              result,
+            },
+          }))
+
+          if (result.isReachable) {
+            lastSuccessfulProbeRef.current[key] = {
+              result,
+              checkedAtMs: Date.now(),
+            }
+          }
+        } catch (error) {
+          if (isCancelled) {
+            return
+          }
+
+          const lastSuccessfulProbe = lastSuccessfulProbeRef.current[key]
+          const isFreshSuccess =
+            lastSuccessfulProbe &&
+            Date.now() - lastSuccessfulProbe.checkedAtMs < PROBE_SUCCESS_TTL_MS
+
+          setProbeStates(current => ({
+            ...current,
+            [key]: {
+              status: isFreshSuccess ? 'ready' : 'error',
+              result: isFreshSuccess ? lastSuccessfulProbe.result : undefined,
+              message:
+                error instanceof Error
+                  ? `${texts?.probeFailedHint ?? 'Ошибка проверки'}: ${error.message}`
+                  : (texts?.probeFailedHint ?? 'Ошибка проверки.'),
+            },
+          }))
+        }
+
+        if (!isCancelled && index < methodsToProbe.length - 1) {
+          await waitBetweenProbes()
+        }
+      }
     }
 
     void checkAllMethods()

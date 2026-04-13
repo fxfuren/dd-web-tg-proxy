@@ -15,10 +15,26 @@ const port = Number(process.env.PORT ?? '8787')
 const staticRoot = process.env.STATIC_ROOT ?? ''
 const runtimeRoot =
 	process.env.RUNTIME_ROOT ?? join(process.cwd(), 'public', 'runtime')
-const probeTimeoutMs = Number(process.env.PROBE_TIMEOUT_MS ?? '8000')
+const probeTimeoutMs = Number(process.env.PROBE_TIMEOUT_MS ?? '3500')
 const probeRetryCount = Math.max(
 	1,
-	Number(process.env.PROBE_RETRY_COUNT ?? '2'),
+	Number(process.env.PROBE_RETRY_COUNT ?? '1'),
+)
+const probeCacheTtlMs = Math.max(
+	1_000,
+	Number(process.env.PROBE_CACHE_TTL_MS ?? '300000'),
+)
+const probeRateLimitWindowMs = Math.max(
+	1_000,
+	Number(process.env.PROBE_RATE_LIMIT_WINDOW_MS ?? '60000'),
+)
+const probeRateLimitMaxRequests = Math.max(
+	1,
+	Number(process.env.PROBE_RATE_LIMIT_MAX_REQUESTS ?? '30'),
+)
+const maxConcurrentProbes = Math.max(
+	1,
+	Number(process.env.MAX_CONCURRENT_PROBES ?? '1'),
 )
 const privateStorePath =
 	process.env.PROXY_PRIVATE_STORE_PATH ??
@@ -79,7 +95,16 @@ const defaultPublicRuntimeConfig = {
 const resPqConstructor = 0x05162463
 const reqPqMultiConstructor = 0xbe7e8ef1
 const paddedIntermediateTransport = 0xdddddddd
-const fallbackDcIds = [2, -2, 1, -1, 4, -4, 5, -5]
+const fallbackDcIds = (process.env.PROBE_FALLBACK_DC_IDS ?? '2,-2,1,-1')
+	.split(',')
+	.map(value => Number.parseInt(value.trim(), 10))
+	.filter(Number.isInteger)
+
+const probeCache = new Map()
+const inflightProbeRequests = new Map()
+const probeRateLimitStore = new Map()
+const pendingProbeTasks = []
+let activeProbeCount = 0
 
 const mimeTypes = {
 	'.css': 'text/css; charset=utf-8',
@@ -657,6 +682,93 @@ function buildMethodMapKey({ groupId, entryId, methodId }) {
 	return `${groupId}:${entryId}:${methodId}`
 }
 
+function buildProbeCacheKey(methodRef, method) {
+	const methodFingerprint =
+		typeof method.link === 'string' && method.link.trim()
+			? method.link.trim()
+			: `${method.server}:${method.port}:${method.secret}`
+
+	return `${buildMethodMapKey(methodRef)}:${methodFingerprint}`
+}
+
+function getCachedProbeResult(cacheKey) {
+	const cached = probeCache.get(cacheKey)
+
+	if (!cached) {
+		return null
+	}
+
+	if (Date.now() - cached.cachedAtMs > probeCacheTtlMs) {
+		probeCache.delete(cacheKey)
+		return null
+	}
+
+	return cached.result
+}
+
+function storeCachedProbeResult(cacheKey, result) {
+	probeCache.set(cacheKey, {
+		cachedAtMs: Date.now(),
+		result,
+	})
+}
+
+function cleanupProbeRateLimitEntries(now) {
+	for (const [clientIp, entry] of probeRateLimitStore.entries()) {
+		if (now - entry.windowStartedAtMs >= probeRateLimitWindowMs) {
+			probeRateLimitStore.delete(clientIp)
+		}
+	}
+}
+
+function consumeProbeRateLimit(clientIp) {
+	const now = Date.now()
+	cleanupProbeRateLimitEntries(now)
+	const currentEntry = probeRateLimitStore.get(clientIp)
+
+	if (!currentEntry || now - currentEntry.windowStartedAtMs >= probeRateLimitWindowMs) {
+		probeRateLimitStore.set(clientIp, {
+			count: 1,
+			windowStartedAtMs: now,
+		})
+		return true
+	}
+
+	if (currentEntry.count >= probeRateLimitMaxRequests) {
+		return false
+	}
+
+	currentEntry.count += 1
+	return true
+}
+
+function drainProbeQueue() {
+	while (activeProbeCount < maxConcurrentProbes && pendingProbeTasks.length > 0) {
+		const nextTask = pendingProbeTasks.shift()
+
+		if (!nextTask) {
+			return
+		}
+
+		activeProbeCount += 1
+
+		void Promise.resolve()
+			.then(nextTask.run)
+			.then(nextTask.resolve, nextTask.reject)
+			.finally(() => {
+				activeProbeCount -= 1
+				drainProbeQueue()
+			})
+	}
+}
+
+function scheduleProbeTask(run) {
+	return new Promise((resolve, reject) => {
+		pendingProbeTasks.push({ run, resolve, reject })
+		drainProbeQueue()
+	})
+}
+
 function parseTelegramProxyLink(link) {
 	const trimmedLink = typeof link === 'string' ? link.trim() : ''
 
@@ -721,6 +833,39 @@ async function getPrivateMethod(methodRef) {
 	}
 
 	return normalizeProxyMethod(method)
+}
+
+async function resolveProbeResult(methodRef) {
+	const method = await getPrivateMethod(methodRef)
+	const cacheKey = buildProbeCacheKey(methodRef, method)
+	const cachedResult = getCachedProbeResult(cacheKey)
+
+	if (cachedResult) {
+		return cachedResult
+	}
+
+	const inflightProbe = inflightProbeRequests.get(cacheKey)
+
+	if (inflightProbe) {
+		return inflightProbe
+	}
+
+	const probePromise = scheduleProbeTask(async () => {
+		const result = await probeMtprotoProxy({
+			server: method.server,
+			port: method.port,
+			secretHex: method.secret,
+		})
+
+		storeCachedProbeResult(cacheKey, result)
+		return result
+	}).finally(() => {
+		inflightProbeRequests.delete(cacheKey)
+	})
+
+	inflightProbeRequests.set(cacheKey, probePromise)
+
+	return probePromise
 }
 
 function buildRuntimeGroups(methods) {
@@ -947,14 +1092,16 @@ const server = createServer(async (request, response) => {
 
 	if (request.method === 'POST' && requestUrl.pathname === '/api/probe') {
 		try {
+			if (!consumeProbeRateLimit(getClientIp(request))) {
+				sendJson(response, 429, {
+					message: 'Слишком много запросов. Попробуйте позже.',
+				})
+				return
+			}
+
 			const rawBody = await readRequestBody(request)
 			const methodRef = readMethodRef(rawBody ? JSON.parse(rawBody) : {})
-			const method = await getPrivateMethod(methodRef)
-			const result = await probeMtprotoProxy({
-				server: method.server,
-				port: method.port,
-				secretHex: method.secret,
-			})
+			const result = await resolveProbeResult(methodRef)
 
 			sendJson(response, 200, result)
 			return
