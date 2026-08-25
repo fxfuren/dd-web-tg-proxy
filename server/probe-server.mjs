@@ -100,11 +100,28 @@ const fallbackDcIds = (process.env.PROBE_FALLBACK_DC_IDS ?? '2,-2,1,-1')
 	.map(value => Number.parseInt(value.trim(), 10))
 	.filter(Number.isInteger)
 
+const connectRateLimitWindowMs = Math.max(
+	1_000,
+	Number(process.env.CONNECT_RATE_LIMIT_WINDOW_MS ?? '60000'),
+)
+const connectRateLimitMaxRequests = Math.max(
+	1,
+	Number(process.env.CONNECT_RATE_LIMIT_MAX_REQUESTS ?? '10'),
+)
+const privateStoreCacheTtlMs = Math.max(
+	500,
+	Number(process.env.PRIVATE_STORE_CACHE_TTL_MS ?? '5000'),
+)
+
 const probeCache = new Map()
 const inflightProbeRequests = new Map()
 const probeRateLimitStore = new Map()
+const connectRateLimitStore = new Map()
 const pendingProbeTasks = []
 let activeProbeCount = 0
+
+/** @type {{ store: object, cachedAtMs: number, mtimeMs: number } | null} */
+let privateStoreCache = null
 
 const mimeTypes = {
 	'.css': 'text/css; charset=utf-8',
@@ -669,13 +686,34 @@ async function readPrivateStoreMetadata() {
 }
 
 async function readPrivateStore() {
+	const now = Date.now()
+
+	// Return cached store if still within TTL and file hasn't changed
+	if (privateStoreCache && now - privateStoreCache.cachedAtMs < privateStoreCacheTtlMs) {
+		return privateStoreCache.store
+	}
+
+	// Check file mtime before reading (cheap stat)
+	const fileStat = await stat(privateStorePath)
+	const currentMtime = fileStat.mtimeMs
+
+	if (privateStoreCache && privateStoreCache.mtimeMs === currentMtime) {
+		// File unchanged — refresh TTL without re-reading
+		privateStoreCache.cachedAtMs = now
+		return privateStoreCache.store
+	}
+
+	// File changed or no cache — read and parse
 	const rawStore = JSON.parse(await readFile(privateStorePath, 'utf8'))
 	const store = validatePrivateStore(rawStore)
-
-	return {
+	const normalized = {
 		...store,
 		methods: store.methods.map(normalizeStoreMethod),
 	}
+
+	privateStoreCache = { store: normalized, cachedAtMs: now, mtimeMs: currentMtime }
+
+	return normalized
 }
 
 function buildMethodMapKey({ groupId, entryId, methodId }) {
@@ -713,33 +751,39 @@ function storeCachedProbeResult(cacheKey, result) {
 	})
 }
 
-function cleanupProbeRateLimitEntries(now) {
-	for (const [clientIp, entry] of probeRateLimitStore.entries()) {
-		if (now - entry.windowStartedAtMs >= probeRateLimitWindowMs) {
-			probeRateLimitStore.delete(clientIp)
+function consumeRateLimit(store, windowMs, maxRequests, clientIp) {
+	const now = Date.now()
+
+	for (const [ip, entry] of store.entries()) {
+		if (now - entry.windowStartedAtMs >= windowMs) {
+			store.delete(ip)
 		}
 	}
-}
 
-function consumeProbeRateLimit(clientIp) {
-	const now = Date.now()
-	cleanupProbeRateLimitEntries(now)
-	const currentEntry = probeRateLimitStore.get(clientIp)
+	const currentEntry = store.get(clientIp)
 
-	if (!currentEntry || now - currentEntry.windowStartedAtMs >= probeRateLimitWindowMs) {
-		probeRateLimitStore.set(clientIp, {
+	if (!currentEntry || now - currentEntry.windowStartedAtMs >= windowMs) {
+		store.set(clientIp, {
 			count: 1,
 			windowStartedAtMs: now,
 		})
 		return true
 	}
 
-	if (currentEntry.count >= probeRateLimitMaxRequests) {
+	if (currentEntry.count >= maxRequests) {
 		return false
 	}
 
 	currentEntry.count += 1
 	return true
+}
+
+function consumeProbeRateLimit(clientIp) {
+	return consumeRateLimit(probeRateLimitStore, probeRateLimitWindowMs, probeRateLimitMaxRequests, clientIp)
+}
+
+function consumeConnectRateLimit(clientIp) {
+	return consumeRateLimit(connectRateLimitStore, connectRateLimitWindowMs, connectRateLimitMaxRequests, clientIp)
 }
 
 function drainProbeQueue() {
@@ -982,14 +1026,30 @@ function sendJson(response, statusCode, payload, headers = {}) {
 	response.end(JSON.stringify(payload))
 }
 
-function getClientIp(request) {
-	const forwardedFor = request.headers['x-forwarded-for']
+function isTrustedProxyAddress(addr) {
+	if (!addr) return false
+	// loopback
+	if (addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1') return true
+	// RFC-1918 and Docker/k8s ranges (172.16–31, 10.x, 192.168.x)
+	if (/^10\./.test(addr)) return true
+	if (/^192\.168\./.test(addr)) return true
+	if (/^172\.(1[6-9]|2\d|3[01])\./.test(addr)) return true
+	// ::ffff:-prefixed variants
+	if (/^::ffff:(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(addr)) return true
+	return false
+}
 
-	if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
-		return forwardedFor.split(',')[0].trim()
+function getClientIp(request) {
+	const remoteAddr = request.socket.remoteAddress ?? ''
+
+	if (isTrustedProxyAddress(remoteAddr)) {
+		const forwardedFor = request.headers['x-forwarded-for']
+		if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
+			return forwardedFor.split(',')[0].trim()
+		}
 	}
 
-	return request.socket.remoteAddress ?? '-'
+	return remoteAddr || '-'
 }
 
 function attachRequestLogger(request, response) {
@@ -1100,7 +1160,14 @@ const server = createServer(async (request, response) => {
 			}
 
 			const rawBody = await readRequestBody(request)
-			const methodRef = readMethodRef(rawBody ? JSON.parse(rawBody) : {})
+			let payload
+			try {
+				payload = rawBody ? JSON.parse(rawBody) : {}
+			} catch {
+				sendJson(response, 400, { message: 'Ошибка запроса.' })
+				return
+			}
+			const methodRef = readMethodRef(payload)
 			const result = await resolveProbeResult(methodRef)
 
 			sendJson(response, 200, result)
@@ -1115,8 +1182,22 @@ const server = createServer(async (request, response) => {
 
 	if (request.method === 'POST' && requestUrl.pathname === '/api/connect') {
 		try {
+			if (!consumeConnectRateLimit(getClientIp(request))) {
+				sendJson(response, 429, {
+					message: 'Слишком много запросов. Попробуйте позже.',
+				})
+				return
+			}
+
 			const rawBody = await readRequestBody(request)
-			const methodRef = readMethodRef(rawBody ? JSON.parse(rawBody) : {})
+			let payload
+			try {
+				payload = rawBody ? JSON.parse(rawBody) : {}
+			} catch {
+				sendJson(response, 400, { message: 'Ошибка запроса.' })
+				return
+			}
+			const methodRef = readMethodRef(payload)
 			const method = await getPrivateMethod(methodRef)
 
 			sendJson(response, 200, buildTelegramLinks(method))
